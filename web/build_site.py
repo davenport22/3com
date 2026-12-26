@@ -46,11 +46,17 @@ gcal = ('https://calendar.google.com/calendar/render?action=TEMPLATE'
         '&recur=' + urllib.parse.quote('RRULE:FREQ=WEEKLY;BYDAY=SA') +
         '&location=' + urllib.parse.quote(LOC) + '&details=' + urllib.parse.quote(DESC))
 
+_imp = os.path.join(HERE, 'impressum.json')
+if not os.path.exists(_imp):
+    raise SystemExit('web/impressum.json fehlt: {"name", "street", "city", "mail"} für Impressum im Footer')
+IMP = json.load(open(_imp))
 def de_int(n): return f"{n:,}".replace(',', '.')
 html = (src.replace('<!--map:defs-->', frag['defs']).replace('<!--map:h-->', frag['map_h'])
            .replace('<!--map:v-->', frag['map_v']).replace('<!--map:start-->', frag['map_start'])
            .replace('<!--map:trees-->', frag['map_trees']).replace('<!--ics-->', ics_href)
            .replace('<!--gcal-->', gcal.replace('&', '&amp;'))
+           .replace('<!--imp:name-->', IMP['name']).replace('<!--imp:street-->', IMP['street'])
+           .replace('<!--imp:city-->', IMP['city']).replace('<!--imp:mail-->', IMP['mail'])
            .replace('<!--fact:chest-->', de_int(round(facts['chestnuts'], -1))))
 assert '<!--' not in html.replace('<!--[', ''), 'unreplaced marker'
 open(os.path.join(HERE, 'index.html'), 'w').write(html)

@@ -296,6 +296,8 @@ table.proto{width:100%; border-collapse:collapse; font-size:16px}
 footer{border-top:1px solid var(--line); padding-block:32px calc(32px + env(safe-area-inset-bottom,0px))}
 .foot{display:flex; flex-wrap:wrap; gap:8px 24px; font:500 12px/1.5 'Chivo Mono',monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
 .foot a{color:var(--muted)}
+.imp{margin-top:24px; font-size:14px; color:var(--muted); max-width:46em}
+.imp p{margin:0 0 8px} .imp .lbl{margin-bottom:10px} .imp a{color:var(--muted)}
 
 @media (max-width:760px){
   body{font-size:16.5px}
@@ -523,6 +525,11 @@ footer{border-top:1px solid var(--line); padding-block:32px calc(32px + env(safe
   <div class="wrap foot">
     <span>Windschatten Wien</span><span>Kein Verein</span><span>Kein Beitrag</span>
     <span>Karte © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></span>
+  </div>
+  <div class="wrap imp" id="impressum">
+    <p class="lbl">Impressum und Offenlegung</p>
+    <p>Medieninhaber und für den Inhalt verantwortlich: Ljuba-Welitsch-Promenade, 1030 Wien, Österreich. E-Mail: <a href="mailto:dave.m.schneiderbauer@gmail.com">dave.m.schneiderbauer@gmail.com</a></p>
+    <p>Grundlegende Richtung: Information über gemeinsames Ausdauertraining in Wien. Private, nicht kommerzielle Initiative, kein Verein. Teilnahme an allen Terminen auf eigene Verantwortung.</p>
   </div>
 </footer>
 

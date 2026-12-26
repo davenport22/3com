@@ -55,7 +55,7 @@ html = (src.replace('<!--map:defs-->', frag['defs']).replace('<!--map:h-->', fra
            .replace('<!--map:v-->', frag['map_v']).replace('<!--map:start-->', frag['map_start'])
            .replace('<!--map:trees-->', frag['map_trees']).replace('<!--ics-->', ics_href)
            .replace('<!--gcal-->', gcal.replace('&', '&amp;'))
-           .replace('<!--imp:name-->', IMP['name']).replace('<!--imp:street-->', IMP['street'])
+           .replace('<!--imp:name-->', (IMP['name'] + ', ') if IMP.get('name') else '').replace('<!--imp:street-->', IMP['street'])
            .replace('<!--imp:city-->', IMP['city']).replace('<!--imp:mail-->', IMP['mail'])
            .replace('<!--fact:chest-->', de_int(round(facts['chestnuts'], -1))))
 assert '<!--' not in html.replace('<!--[', ''), 'unreplaced marker'

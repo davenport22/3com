@@ -1,0 +1,5 @@
+dist/
+.wrangler/
+.host-link
+.dev.vars
+.host-link-local

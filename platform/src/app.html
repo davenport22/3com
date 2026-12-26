@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="de-AT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<!--meta-->
+<meta name="theme-color" content="#F2F3F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C1116" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Windschatten">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230C1116'/%3E%3Cpath d='M5 12H17L27 12M17 12L22 20H27' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3Ccircle cx='17' cy='12' r='3' fill='%23E5A044'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;700;900&family=Chivo+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F3F1; --surface:#FFFFFF; --sunk:#E9ECEA; --ink:#0C1116; --muted:#4F5C65; --faint:#7B8790;
+  --line:rgba(12,17,22,.11); --line-strong:rgba(12,17,22,.22);
+  --signal:#9A5A14; --signal-fill:#C9791F; --soft:rgba(201,121,31,.10); --on-ink:#F2F3F1;
+  --bad:#A3322A; --focus:#1F6FD1;
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --gut:max(16px, env(safe-area-inset-left,0px));
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0C1116; --surface:#121A20; --sunk:#18222A; --ink:#E8EDEE; --muted:#9AA8B1; --faint:#6F7E88;
+    --line:rgba(232,237,238,.10); --line-strong:rgba(232,237,238,.2);
+    --signal:#E8A64F; --signal-fill:#E5A044; --soft:rgba(229,160,68,.12); --on-ink:#0C1116;
+    --bad:#F07F75; --focus:#7FB2FF; color-scheme:dark;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0; background:var(--bg); color:var(--ink); font:400 16.5px/1.5 'Chivo',system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent; font-variant-numeric:tabular-nums;
+  padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+a{color:inherit}
+a,button,summary,label{touch-action:manipulation}
+button,input,select,textarea{font:inherit; color:inherit}
+:focus-visible{outline:2px solid var(--focus); outline-offset:2px; border-radius:6px}
+.wrap{max-width:760px; margin:0 auto; padding-inline:var(--gut)}
+.mono{font-family:'Chivo Mono',ui-monospace,monospace}
+.lbl{font:500 12px/1.3 'Chivo Mono',ui-monospace,monospace; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:0}
+.muted{color:var(--muted)}
+.vh{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+
+/* top bar */
+.top{position:sticky; top:0; z-index:5; background:color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter:saturate(1.4) blur(10px); backdrop-filter:saturate(1.4) blur(10px);
+  border-bottom:1px solid var(--line); padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{display:flex; align-items:center; justify-content:space-between; min-height:58px; gap:12px}
+.mark{display:flex; align-items:center; gap:10px; text-decoration:none; min-height:44px}
+.mark svg{width:30px; height:13px}
+.mark b{font:900 17px/1 'Chivo',sans-serif; text-transform:uppercase; letter-spacing:-.01em}
+.mark span{font:500 11px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--muted)}
+.topnav{display:flex; gap:2px}
+.topnav a{font:500 14px/1 'Chivo',sans-serif; text-decoration:none; color:var(--muted); padding:12px 12px; border-radius:9px}
+.topnav a[aria-current="page"]{color:var(--ink); background:var(--sunk)}
+@media (hover:hover) and (pointer:fine){ .topnav a:hover{color:var(--ink)} }
+
+/* bottom tab bar on phones */
+.tabs{display:none}
+@media (max-width:640px){
+  .topnav{display:none} .hide-m{display:none}
+  .tabs{display:grid; grid-template-columns:repeat(3,1fr); position:fixed; left:0; right:0; bottom:0; z-index:6;
+    background:color-mix(in srgb, var(--bg) 94%, transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom,0px)}
+  .tabs a{display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 0 8px; text-decoration:none; color:var(--faint);
+    font:500 11.5px/1 'Chivo',sans-serif; -webkit-user-select:none; user-select:none}
+  .tabs a svg{width:22px; height:22px}
+  .tabs a[aria-current="page"]{color:var(--ink)}
+}
+
+main{padding-block:28px 40px}
+h1{font:900 clamp(30px,6vw,40px)/1.04 'Chivo',sans-serif; letter-spacing:-.03em; margin:8px 0 10px; text-wrap:balance}
+h2{font:900 22px/1.15 'Chivo',sans-serif; letter-spacing:-.015em; margin:0}
+h3{font:700 17px/1.3 'Chivo',sans-serif; margin:0}
+.lead{color:var(--muted); margin:0; max-width:36em}
+section{margin-top:36px}
+.sh{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:12px; flex-wrap:wrap}
+
+/* buttons */
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:0 18px; border-radius:11px;
+  border:1px solid transparent; background:var(--ink); color:var(--on-ink); font:500 15.5px/1 'Chivo',sans-serif; text-decoration:none;
+  cursor:pointer; transition:transform 120ms var(--ease-out), opacity 160ms ease; -webkit-user-select:none; user-select:none}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.5; cursor:default}
+.btn.ghost{background:transparent; color:var(--ink); border-color:var(--line-strong)}
+.btn.signal{background:var(--signal-fill); color:#17110A}
+.btn.danger{background:transparent; color:var(--bad); border-color:color-mix(in srgb, var(--bad) 45%, transparent)}
+.btn.small{min-height:40px; padding:0 14px; font-size:14.5px}
+.btn.block{width:100%}
+.btn svg{width:18px; height:18px; flex:none}
+.row{display:flex; gap:8px; flex-wrap:wrap}
+.row > .btn{flex:1 1 auto}
+.linkbtn{background:none; border:0; padding:10px 0; color:var(--muted); text-decoration:underline; text-underline-offset:3px; cursor:pointer; min-height:44px}
+
+/* cards */
+.card{background:var(--surface); border:1px solid var(--line); border-radius:16px}
+.pad{padding:20px}
+.chip{display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:0 12px; border-radius:999px; border:1px solid var(--line-strong);
+  font:500 14px/1 'Chivo',sans-serif; text-decoration:none; background:var(--surface)}
+.chip.me{border-color:var(--signal-fill); color:var(--signal)}
+.chip small{color:var(--faint); font:500 11px/1 'Chivo Mono',monospace}
+.chips{display:flex; gap:8px; flex-wrap:wrap}
+.tag{font:500 11px/1 'Chivo Mono',monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);
+  border:1px solid var(--line-strong); border-radius:999px; padding:5px 8px; white-space:nowrap}
+.tag.sig{color:var(--signal); border-color:color-mix(in srgb, var(--signal-fill) 55%, transparent)}
+.tag.off{color:var(--bad); border-color:color-mix(in srgb, var(--bad) 45%, transparent)}
+
+/* filter */
+.filter{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:20px calc(var(--gut) * -1) 0; padding:2px var(--gut)}
+.filter::-webkit-scrollbar{display:none}
+.filter button{flex:none; min-height:38px; padding:0 14px; border-radius:999px; border:1px solid var(--line-strong); background:transparent; cursor:pointer;
+  font:500 14px/1 'Chivo',sans-serif; color:var(--muted)}
+.filter button[aria-pressed="true"]{background:var(--ink); color:var(--on-ink); border-color:var(--ink)}
+
+/* series strip */
+.series{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px}
+.sc{display:block; text-decoration:none; padding:16px 18px; border-radius:14px; background:var(--surface); border:1px solid var(--line);
+  transition:border-color 160ms ease}
+@media (hover:hover) and (pointer:fine){ .sc:hover{border-color:var(--line-strong)} }
+.sc .w{font:500 13px/1.2 'Chivo Mono',monospace; color:var(--signal); letter-spacing:.04em; text-transform:uppercase}
+.sc h3{margin:8px 0 4px}
+.sc p{margin:0; color:var(--muted); font-size:14.5px}
+
+/* day list */
+.day{margin-top:22px}
+.day > .lbl{display:flex; justify-content:space-between; padding:0 2px 8px; border-bottom:1px solid var(--line)}
+.ses{display:grid; grid-template-columns:62px minmax(0,1fr) auto; gap:4px 14px; align-items:start; padding:14px 2px; border-bottom:1px solid var(--line);
+  text-decoration:none; position:relative}
+.ses .t{font:500 16px/1.35 'Chivo Mono',monospace}
+.ses .t small{display:block; color:var(--faint); font-size:12px}
+.ses .x h3{font-size:16.5px}
+.ses .x p{margin:3px 0 0; color:var(--muted); font-size:14.5px; overflow-wrap:anywhere}
+.ses .n{display:flex; flex-direction:column; align-items:flex-end; gap:6px}
+.ses .cnt{font:500 14px/1 'Chivo Mono',monospace; color:var(--muted); display:flex; align-items:center; gap:6px}
+.ses .cnt i{width:7px; height:7px; border-radius:50%; background:var(--signal-fill)}
+.ses.off h3{text-decoration:line-through; text-decoration-thickness:1.5px; color:var(--muted)}
+@media (hover:hover) and (pointer:fine){ .ses:hover{background:color-mix(in srgb, var(--sunk) 50%, transparent)} }
+.empty{padding:28px 20px; text-align:center; color:var(--muted)}
+.empty p{margin:0 0 14px}
+
+/* detail */
+.back{display:inline-flex; align-items:center; gap:6px; text-decoration:none; color:var(--muted); font-size:15px; min-height:44px}
+.when{font:500 15px/1.3 'Chivo Mono',monospace; color:var(--signal); letter-spacing:.03em; text-transform:uppercase}
+.big{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:20px 0 6px}
+.big b{font:900 56px/.9 'Chivo',sans-serif; letter-spacing:-.04em}
+.big span{color:var(--muted); font:500 15px/1.3 'Chivo Mono',monospace}
+.kv{display:grid; grid-template-columns:max-content 1fr; gap:10px 18px; margin:18px 0 0; padding:18px 0 0; border-top:1px solid var(--line)}
+.kv dt{font:500 12px/1.65 'Chivo Mono',monospace; letter-spacing:.1em; text-transform:uppercase; color:var(--muted)}
+.kv dd{margin:0; overflow-wrap:anywhere}
+.kv dd a{text-underline-offset:3px}
+.banner{border-radius:12px; padding:14px 16px; margin:16px 0 0; font-size:15px}
+.banner.off{background:color-mix(in srgb, var(--bad) 10%, transparent); color:var(--bad)}
+.banner.info{background:var(--soft)}
+.groups{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin:10px 0 14px}
+.gp{text-align:left; padding:13px 14px; border-radius:12px; border:1px solid var(--line-strong); background:var(--surface); cursor:pointer;
+  display:flex; flex-direction:column; gap:4px; min-height:64px; transition:border-color 140ms ease, background-color 140ms ease}
+.gp .h{display:flex; justify-content:space-between; font:500 12px/1.2 'Chivo Mono',monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+.gp .v{font-weight:500}
+.gp[aria-pressed="true"]{border-color:var(--signal-fill); background:var(--soft)}
+.gp[aria-pressed="true"] .h{color:var(--signal)}
+.gp:disabled{cursor:default}
+.people{margin-top:20px}
+.people .chips{margin-top:10px}
+.share{margin-top:22px; padding-top:18px; border-top:1px solid var(--line)}
+.share .row{margin-top:10px}
+.hostbox{margin-top:28px}
+.hostbox .card{padding:18px 20px}
+.att{list-style:none; margin:10px 0 0; padding:0}
+.att li{border-top:1px solid var(--line)}
+.att label{display:flex; align-items:center; gap:12px; min-height:50px; cursor:pointer}
+.att input{width:22px; height:22px; accent-color:var(--signal-fill)}
+
+/* forms */
+form.f{display:grid; gap:14px}
+.fld{display:grid; gap:6px}
+.fld > span{font:500 12px/1.3 'Chivo Mono',monospace; letter-spacing:.1em; text-transform:uppercase; color:var(--muted)}
+.fld small{color:var(--faint); font-size:13px}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{
+  width:100%; min-height:48px; padding:11px 13px; border-radius:11px; border:1px solid var(--line-strong); background:var(--surface);
+  font-size:16px; line-height:1.3}
+textarea{min-height:88px; resize:vertical}
+.two{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+@media (max-width:420px){ .two{grid-template-columns:1fr} }
+.err{color:var(--bad); font-size:15px; margin:0}
+.presets{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px}
+.presets button{min-height:38px; padding:0 12px; border-radius:999px; border:1px dashed var(--line-strong); background:transparent; cursor:pointer; font-size:14px}
+
+/* profile */
+.prof h1{margin-bottom:4px}
+.goal{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-top:12px}
+.goal b{font:700 20px/1.2 'Chivo',sans-serif}
+.stats{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border-top:1px solid var(--line); margin-top:22px}
+.stats div{padding:14px 0} .stats div + div{padding-left:16px; border-left:1px solid var(--line)}
+.stats b{display:block; font:900 26px/1.1 'Chivo',sans-serif}
+.stats span{color:var(--muted); font-size:14px}
+.lv{display:grid; grid-template-columns:max-content 1fr; gap:8px 18px; margin:0}
+.lv dt{font:500 12px/1.65 'Chivo Mono',monospace; letter-spacing:.1em; text-transform:uppercase; color:var(--muted)}
+.lv dd{margin:0}
+.hist{display:flex; align-items:flex-end; gap:4px; height:56px; margin-top:12px}
+.hist i{flex:1; background:var(--signal-fill); border-radius:3px 3px 0 0; min-height:2px; opacity:.85}
+.hist i.off{background:var(--line-strong)}
+
+/* sheet */
+.scrim{position:fixed; inset:0; background:rgba(0,0,0,.36); z-index:20; display:flex; align-items:flex-end; justify-content:center;
+  animation:fade 200ms ease-out}
+.sheet{background:var(--surface); width:100%; max-width:520px; border-radius:20px 20px 0 0; padding:22px var(--gut) calc(22px + env(safe-area-inset-bottom,0px));
+  animation:up 320ms cubic-bezier(.32,.72,0,1)}
+@media (min-width:641px){ .scrim{align-items:center} .sheet{border-radius:20px; padding:26px} }
+@keyframes fade{from{opacity:0}} @keyframes up{from{transform:translateY(24px); opacity:0}}
+@media (prefers-reduced-motion:reduce){ .scrim,.sheet{animation:none} }
+.sheet h2{margin-bottom:6px}
+.toast{position:fixed; left:50%; bottom:calc(92px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); z-index:30;
+  background:var(--ink); color:var(--on-ink); padding:12px 16px; border-radius:12px; font-size:15px; box-shadow:0 10px 30px rgba(0,0,0,.2);
+  animation:up 220ms var(--ease-out); max-width:calc(100% - 32px)}
+@media (min-width:641px){ .toast{bottom:28px} }
+.skel{height:18px; border-radius:6px; background:var(--sunk); margin:12px 0}
+.foot{margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:13.5px}
+.foot a{color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="/wien" data-nav aria-label="Windschatten Wien, Woche">
+      <svg viewBox="0 0 34 14" aria-hidden="true"><path d="M1 4H18L33 4M18 4L25 12H33" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="4" r="2.6" fill="var(--signal-fill)"/></svg>
+      <b>Windschatten</b><span>Wien</span>
+    </a>
+    <nav class="topnav" aria-label="Hauptnavigation">
+      <a href="/wien" data-nav data-tab="woche">Woche</a><a href="/neu" data-nav data-tab="neu">Anbieten</a><a href="/ich" data-nav data-tab="ich">Ich</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap" tabindex="-1"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:70%"></div></main>
+<nav class="tabs" aria-label="Hauptnavigation">
+  <a href="/wien" data-nav data-tab="woche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Woche</a>
+  <a href="/neu" data-nav data-tab="neu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg>Anbieten</a>
+  <a href="/ich" data-nav data-tab="ich"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="9" r="3.6"/><path d="M5 20c1.2-3.6 4-5.2 7-5.2s5.8 1.6 7 5.2"/></svg>Ich</a>
+</nav>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const main = $('#main');
+const DOW = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const DOW_LONG = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const MON = ['Jänner','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const SPORT = {lauf:'Lauf', rad:'Rad', schwimmen:'Schwimmen', kraft:'Kraft/Hyrox', koppel:'Koppel', trail:'Trail'};
+const LEVEL_HINT = {lauf:'z. B. 6:00–5:30 min/km im GA1', rad:'z. B. 28–32 km/h oder 2,8 W/kg', schwimmen:'z. B. 2:00 min/100 m', kraft:'z. B. Hyrox Open, 1:25 h'};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k){ try{ return localStorage.getItem(k); }catch{ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch{} }, del(k){ try{ localStorage.removeItem(k); }catch{} } };
+const state = { token: store.get('ws.token'), me: null, filter: store.get('ws.filter') || 'alle' };
+
+// ------------------------------------------------ dates
+const pd = iso => { const [y,m,d] = iso.split('-').map(Number); return new Date(y, m-1, d); };
+const dd = iso => { const d = pd(iso); return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.`; };
+const dow = iso => DOW[pd(iso).getDay()];
+const localISO = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const todayISO = () => localISO(new Date());
+const addDays = (iso, n) => { const d = pd(iso); d.setDate(d.getDate()+n); return localISO(d); };
+const nextWeekday = wd => { const t = todayISO(); return addDays(t, (wd - pd(t).getDay() + 7) % 7); };
+function relDay(iso, today) {
+  const diff = Math.round((pd(iso) - pd(today)) / 864e5);
+  if (diff === 0) return 'Heute'; if (diff === 1) return 'Morgen';
+  return DOW_LONG[pd(iso).getDay()];
+}
+const daysUntil = iso => Math.round((pd(iso) - pd(todayISO())) / 864e5);
+
+// ------------------------------------------------ api
+async function api(path, opt = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (state.token) headers.Authorization = 'Bearer ' + state.token;
+  let r;
+  try { r = await fetch('/api' + path, { method: opt.method || 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined }); }
+  catch { throw new Error('Keine Verbindung. Prüf dein Netz und probier es nochmal.'); }
+  let data = {}; try { data = await r.json(); } catch {}
+  if (r.status === 401 && state.token && path === '/me') { state.token = null; store.del('ws.token'); }
+  if (!r.ok) { const e = new Error(data.error || 'Das hat nicht geklappt.'); e.status = r.status; throw e; }
+  return data;
+}
+
+// ------------------------------------------------ ui helpers
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+function sheet(html, onMount) {
+  const s = document.createElement('div'); s.className = 'scrim';
+  s.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  const close = () => { s.remove(); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  s.addEventListener('click', e => { if (e.target === s || e.target.closest('[data-close]')) close(); });
+  document.addEventListener('keydown', key);
+  document.body.appendChild(s);
+  const f = s.querySelector('input,button'); if (f) setTimeout(() => f.focus(), 30);
+  onMount && onMount(s, close);
+  return close;
+}
+// Wer etwas tun will, aber noch keinen Namen hat, wird kurz gefragt. Danach läuft die Aktion weiter.
+function ensureMe() {
+  if (state.token) return Promise.resolve(true);
+  return new Promise(resolve => {
+    let done = false;
+    const close = sheet(`<h2>Wie heißt du?</h2><p class="muted" style="margin:0 0 16px">So sehen dich die anderen, wenn du zusagst. Kein Konto, kein Passwort. Dieses Gerät merkt sich dich.</p>
+      <form class="f" id="nm"><label class="fld"><span>Vorname oder Spitzname</span><input type="text" name="name" maxlength="40" autocomplete="given-name" enterkeyhint="done" required></label>
+      <p class="err" hidden></p><div class="row"><button type="button" class="btn ghost" data-close>Abbrechen</button><button class="btn">Weiter</button></div></form>`,
+      (s, cl) => {
+        s.querySelector('#nm').addEventListener('submit', async e => {
+          e.preventDefault(); const b = e.target.querySelector('button:not([data-close])'); b.disabled = true;
+          try {
+            const r = await api('/me', { method: 'POST', body: { name: e.target.name.value } });
+            state.token = r.token; store.set('ws.token', r.token); state.me = { id: r.id, name: r.name };
+            done = true; cl(); resolve(true);
+          } catch (err) { const p = s.querySelector('.err'); p.hidden = false; p.textContent = err.message; b.disabled = false; }
+        });
+        new MutationObserver((_, o) => { if (!document.body.contains(s)) { o.disconnect(); if (!done) resolve(false); } }).observe(document.body, { childList: true });
+      });
+  });
+}
+const icon = {
+  cal: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 8.5h15M6.5 2.5v3M13.5 2.5v3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>',
+  share: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M4 11v5.5h12V11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  back: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+};
+function gcalSession(s) {
+  const t = (d, tm, plus=0) => { const x = new Date(`${d}T${tm}:00`); x.setMinutes(x.getMinutes()+plus); return localISO(x).replace(/-/g,'') + 'T' + String(x.getHours()).padStart(2,'0') + String(x.getMinutes()).padStart(2,'0') + '00'; };
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: s.title, dates: `${t(s.date, s.time)}/${t(s.date, s.time, s.duration)}`, ctz: 'Europe/Vienna',
+    location: s.meet, details: `${location.origin}/s/${s.id}` });
+  return 'https://calendar.google.com/calendar/render?' + q.toString();
+}
+function shareText(s) {
+  return [`${dow(s.date)} ${dd(s.date)} ${s.time} · ${s.title}${s.status === 'abgesagt' ? ' · ABGESAGT' : ''}`,
+    `Treffpunkt: ${s.meet}`, s.long ? `Distanz: ${s.long}${s.short ? ' oder ' + s.short : ''}` : '', s.intensity ? `Intensität: ${s.intensity}` : '',
+    s.groups.length > 1 ? `Gruppen: ${s.groups.join(' / ')}` : '', s.total ? `${s.total} dabei.` : '', `Zusagen: ${location.origin}/s/${s.id}`].filter(Boolean).join('\n');
+}
+async function copy(txt) {
+  try { await navigator.clipboard.writeText(txt); toast('Kopiert. In WhatsApp einfügen.'); }
+  catch { sheet(`<h2>Text kopieren</h2><p class="muted">Markieren und kopieren:</p><textarea readonly style="min-height:170px">${esc(txt)}</textarea><div class="row" style="margin-top:12px"><button class="btn" data-close>Fertig</button></div>`, s => s.querySelector('textarea').select()); }
+}
+async function shareSession(s) {
+  const txt = shareText(s);
+  if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  copy(txt);
+}
+function setTab(name) {
+  document.querySelectorAll('[data-tab]').forEach(a => { if (a.dataset.tab === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+function setTitle(t) { document.title = t ? `${t} · Windschatten` : 'Windschatten Wien'; }
+function fail(err) { main.innerHTML = `<div class="card empty" style="margin-top:20px"><p>${esc(err.message)}</p><a class="btn ghost" href="/wien" data-nav>Zur Woche</a></div>`; }
+const foot = `<p class="foot">Kein Verein, kein Beitrag. Teilnahme auf eigene Verantwortung. <a href="https://windschatten-wien.pages.dev/#impressum">Impressum</a></p>`;
+
+// ------------------------------------------------ views
+function sessionRow(s, today) {
+  const off = s.status === 'abgesagt';
+  const sub = [SPORT[s.sport] || s.sport, s.intensity, s.meet].filter(Boolean).join(' · ');
+  return `<a class="ses${off ? ' off' : ''}" href="/s/${esc(s.id)}" data-nav>
+    <span class="t">${esc(s.time)}<small>${esc(durText(s.duration))}</small></span>
+    <span class="x"><h3>${esc(s.title)}</h3><p>${esc(sub)}</p></span>
+    <span class="n">${off ? '<span class="tag off">abgesagt</span>' : s.mine != null ? '<span class="tag sig">dabei</span>' : s.series_id ? '<span class="tag">fix</span>' : ''}
+      <span class="cnt">${s.total ? `<i></i>${s.total}` : '<span class="vh">noch niemand</span>'}</span></span></a>`;
+}
+const durText = m => m >= 60 ? `${Math.floor(m/60)}${m % 60 ? ':' + String(m % 60).padStart(2,'0') : ''} h` : `${m} min`;
+
+async function viewCity(slug) {
+  setTab('woche');
+  const d = await api('/city/' + slug);
+  state.me = d.me;
+  setTitle('Woche');
+  const sports = ['alle', ...new Set(d.sessions.map(s => s.sport))];
+  if (!sports.includes(state.filter)) state.filter = 'alle';
+  const draw = () => {
+    const list = d.sessions.filter(s => state.filter === 'alle' || s.sport === state.filter);
+    const byDay = {}; list.forEach(s => (byDay[s.date] ||= []).push(s));
+    const days = Object.keys(byDay).sort();
+    $('#days').innerHTML = days.length ? days.map(day => `<div class="day"><p class="lbl"><span>${relDay(day, d.today)} ${dd(day)}</span><span>${byDay[day].length > 1 ? byDay[day].length + ' Termine' : ''}</span></p>
+      ${byDay[day].map(s => sessionRow(s, d.today)).join('')}</div>`).join('')
+      : `<div class="card empty" style="margin-top:16px"><p>In den nächsten vier Wochen ist ${state.filter === 'alle' ? 'noch nichts' : 'für ' + esc(SPORT[state.filter]) + ' noch nichts'} eingetragen.</p><a class="btn" href="/neu" data-nav>Einheit anbieten</a></div>`;
+  };
+  main.innerHTML = `
+    <p class="lbl">${esc(d.city.name)}${d.active_people ? ` · ${d.active_people} aktiv in den letzten 8 Wochen` : ''}</p>
+    <h1>Wer trainiert wann?</h1>
+    <p class="lead">Fixe Serien jede Woche, dazu Einheiten, die jemand ohnehin im Plan hat. Sag zu, wenn etwas passt.</p>
+    ${d.series.length ? `<section aria-labelledby="h-fix"><div class="sh"><h2 id="h-fix">Fix jede Woche</h2><a class="linkbtn" href="/neue-serie" data-nav>Serie starten</a></div>
+      <div class="series">${d.series.map(s => `<a class="sc" href="/serie/${esc(s.id)}" data-nav><span class="w">${DOW_LONG[s.weekday]} ${esc(s.time)}</span><h3>${esc(s.title)}</h3><p>${esc([s.long, s.meet].filter(Boolean).join(' · '))}</p></a>`).join('')}</div></section>` : ''}
+    <section aria-labelledby="h-next"><div class="sh"><h2 id="h-next">Die nächsten vier Wochen</h2><a class="btn small hide-m" href="/neu" data-nav>Anbieten</a></div>
+      ${sports.length > 2 ? `<div class="filter" role="group" aria-label="Nach Sportart filtern">${sports.map(sp => `<button type="button" data-f="${esc(sp)}" aria-pressed="${sp === state.filter}">${sp === 'alle' ? 'Alle' : esc(SPORT[sp] || sp)}</button>`).join('')}</div>` : ''}
+      <div id="days"></div></section>${foot}`;
+  draw();
+  main.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
+    state.filter = b.dataset.f; store.set('ws.filter', state.filter);
+    main.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); draw();
+  }));
+}
+
+async function viewSession(id) {
+  setTab('woche');
+  const d = await api('/s/' + id);
+  const s = d.session; state.me = d.me;
+  setTitle(s.title);
+  const off = s.status === 'abgesagt', mine = s.mine, past = d.past;
+  let pick = mine != null ? mine : Math.min(Number(store.get('ws.grp.' + s.sport) || 0), s.groups.length - 1);
+  const ppl = d.people;
+  main.innerHTML = `
+    <a class="back" href="${s.series_id ? '/serie/' + esc(s.series_id) : '/wien'}" data-nav>${icon.back}${s.series_id && d.series ? esc(d.series.title) : 'Woche'}</a>
+    <p class="when">${relDay(s.date, todayISO())} ${dd(s.date)} · ${esc(s.time)} · ${esc(durText(s.duration))}</p>
+    <h1>${esc(s.title)}</h1>
+    <p class="lead">${esc([SPORT[s.sport], s.intensity].filter(Boolean).join(' · '))}${s.host_name ? ` · geführt von <a href="/p/${esc(s.host_id)}" data-nav>${esc(s.host_name)}</a>` : ''}</p>
+    ${off ? `<div class="banner off" role="status"><b>Abgesagt.</b> ${esc(s.off_note || '')}</div>` : ''}
+    ${s.long ? `<div class="big"><b>${esc(s.long.replace(/\s*km$/,''))}</b><span>${/km$/.test(s.long) ? 'km' : ''}${s.short ? ` · oder ${esc(s.short)}` : ''}</span></div>` : ''}
+    <dl class="kv">
+      <dt>Treffpunkt</dt><dd><a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(s.meet + ', Wien')}" target="_blank" rel="noopener">${esc(s.meet)}</a></dd>
+      <dt>Wann</dt><dd>${DOW_LONG[pd(s.date).getDay()]}, ${pd(s.date).getDate()}. ${MON[pd(s.date).getMonth()]}, ${esc(s.time)}</dd>
+      ${s.note ? `<dt>Notiz</dt><dd style="white-space:pre-line">${esc(s.note)}</dd>` : ''}
+      ${s.cost_note ? `<dt>Kosten</dt><dd>${esc(s.cost_note)}</dd>` : ''}
+      ${s.attendance_done ? `<dt>Da waren</dt><dd>${ppl.filter(p => p.attended !== 0).length + s.guests}${s.guests ? ` (davon ${s.guests} ohne Zusage)` : ''}</dd>` : ''}
+    </dl>
+    ${!off && !past ? `<section style="margin-top:26px" aria-labelledby="h-grp"><p class="lbl" id="h-grp">${s.groups.length > 1 ? 'Dein Tempo an dem Tag' : 'Gruppe'}</p>
+      <div class="groups">${s.groups.map((g, i) => `<button type="button" class="gp" data-g="${i}" aria-pressed="${i === pick}"><span class="h"><span>${s.groups.length > 1 ? 'Gruppe ' + (i+1) : 'Alle'}</span><span>${s.counts[i] || ''}</span></span><span class="v">${esc(g)}</span></button>`).join('')}</div>
+      <button class="btn block ${mine != null ? 'ghost' : 'signal'}" id="go">${mine != null ? 'Doch nicht, abmelden' : 'Ich bin dabei'}</button></section>` : ''}
+    ${past && !off ? `<div class="banner info">Dieser Termin ist vorbei.${ppl.length ? ` ${ppl.length} hatten zugesagt.` : ''}</div>` : ''}
+    <section class="people" aria-labelledby="h-who"><p class="lbl" id="h-who">Wer kommt${s.total ? ` · ${s.total}` : ''}</p>
+      ${ppl.length ? `<div class="chips">${ppl.map(p => `<a class="chip${d.me && p.id === d.me.id ? ' me' : ''}" href="/p/${esc(p.id)}" data-nav>${d.me && p.id === d.me.id ? 'Du' : esc(p.name)}${s.groups.length > 1 ? `<small>G${p.grp + 1}</small>` : ''}</a>`).join('')}</div>`
+        : `<p class="muted" style="margin:8px 0 0">Noch niemand. ${s.series_id ? 'Der Termin findet trotzdem statt.' : 'Sag zu oder teil den Link.'}</p>`}
+    </section>
+    <section class="share" aria-labelledby="h-sh"><p class="lbl" id="h-sh">Weitersagen und eintragen</p>
+      <div class="row"><button class="btn ghost" id="sh">${icon.share}Teilen</button><a class="btn ghost" href="/s/${esc(s.id)}.ics">${icon.cal}Kalender</a><a class="btn ghost" href="${esc(gcalSession(s))}" target="_blank" rel="noopener">Google</a></div>
+      ${s.series_id ? `<p class="muted" style="margin:12px 0 0; font-size:15px">Gehört zur Serie <a href="/serie/${esc(s.series_id)}" data-nav>${esc(d.series ? d.series.title : '')}</a>. Dort kannst du alle Termine auf einmal abonnieren.</p>` : ''}
+    </section>
+    ${d.is_host ? hostBox(d) : ''}${foot}`;
+
+  main.querySelectorAll('.gp').forEach(b => b.addEventListener('click', async () => {
+    pick = Number(b.dataset.g); store.set('ws.grp.' + s.sport, pick);
+    main.querySelectorAll('.gp').forEach(x => x.setAttribute('aria-pressed', x === b));
+    if (mine != null) { try { await api(`/s/${s.id}/commit`, { method: 'POST', body: { grp: pick } }); toast('Gruppe gewechselt.'); route(); } catch (e) { toast(e.message); } }
+  }));
+  const go = $('#go');
+  go && go.addEventListener('click', async () => {
+    if (mine == null && !(await ensureMe())) return;
+    go.disabled = true;
+    try {
+      if (mine != null) { await api(`/s/${s.id}/commit`, { method: 'DELETE' }); toast('Abgemeldet.'); }
+      else { await api(`/s/${s.id}/commit`, { method: 'POST', body: { grp: pick } }); toast('Du bist dabei.'); navigator.vibrate && navigator.vibrate(12); }
+      route();
+    } catch (e) { toast(e.message); go.disabled = false; }
+  });
+  $('#sh').addEventListener('click', () => shareSession(s));
+  if (d.is_host) bindHost(d);
+}
+
+function hostBox(d) {
+  const s = d.session, today = todayISO();
+  const canAtt = s.date <= today && s.status !== 'abgesagt';
+  return `<section class="hostbox" aria-labelledby="h-host"><p class="lbl" id="h-host" style="margin-bottom:10px">Du führst diesen Termin</p><div class="card">
+    ${canAtt ? `<h3>Wer war da?</h3><p class="muted" style="margin:4px 0 0; font-size:15px">Hak ab, wer gekommen ist. Daraus entsteht die Zuverlässigkeit im Profil.${s.attendance_done ? ' Schon eingetragen, du kannst es ändern.' : ''}</p>
+      <form id="att"><ul class="att">${d.people.map(p => `<li><label><input type="checkbox" name="p" value="${esc(p.id)}" ${p.attended === 1 || (p.attended == null && !s.attendance_done) ? 'checked' : ''}>${esc(p.name)}</label></li>`).join('') || '<li class="muted" style="padding:12px 0">Niemand hatte zugesagt.</li>'}</ul>
+      <label class="fld" style="margin-top:12px"><span>Ohne Zusage dazugekommen</span><input type="number" name="guests" min="0" max="200" value="${s.guests || 0}" inputmode="numeric"></label>
+      <button class="btn block" style="margin-top:14px">Anwesenheit speichern</button></form>`
+    : `<div class="row">${s.status === 'abgesagt' ? '<button class="btn ghost" id="unoff">Absage zurücknehmen</button>' : '<button class="btn danger" id="off">Absagen</button>'}<button class="btn ghost" id="edit">Ändern</button>${!s.series_id ? '<button class="btn ghost" id="del">Löschen</button>' : ''}</div>`}
+  </div></section>`;
+}
+function bindHost(d) {
+  const s = d.session;
+  const att = $('#att');
+  att && att.addEventListener('submit', async e => {
+    e.preventDefault();
+    const present = [...att.querySelectorAll('input[name=p]:checked')].map(i => i.value);
+    try { await api(`/s/${s.id}/attendance`, { method: 'POST', body: { present, guests: att.guests.value } }); toast('Gespeichert. Danke.'); route(); } catch (err) { toast(err.message); }
+  });
+  const off = $('#off');
+  off && off.addEventListener('click', () => sheet(`<h2>Termin absagen?</h2><p class="muted" style="margin:0 0 14px">Alle, die zugesagt haben, sehen die Absage auf der Seite und im abonnierten Kalender. Schreib es trotzdem auch in die Gruppe.</p>
+    <form class="f" id="offf"><label class="fld"><span>Grund, kurz</span><input type="text" name="why" maxlength="60" placeholder="z. B. Glatteis auf der Hauptallee"></label>
+    <div class="row"><button type="button" class="btn ghost" data-close>Doch nicht</button><button class="btn danger">Absagen</button></div></form>`, (sh, close) => {
+      sh.querySelector('#offf').addEventListener('submit', async e => { e.preventDefault();
+        try { await api('/s/' + s.id, { method: 'PATCH', body: { status: 'abgesagt', off_note: e.target.why.value } }); close(); toast('Abgesagt.'); route(); } catch (err) { toast(err.message); } });
+    }));
+  const un = $('#unoff');
+  un && un.addEventListener('click', async () => { try { await api('/s/' + s.id, { method: 'PATCH', body: { status: '' } }); toast('Findet wieder statt.'); route(); } catch (e) { toast(e.message); } });
+  const del = $('#del');
+  del && del.addEventListener('click', () => sheet(`<h2>Termin löschen?</h2><p class="muted" style="margin:0 0 14px">Das geht nur, solange niemand anderer zugesagt hat.</p><div class="row"><button class="btn ghost" data-close>Behalten</button><button class="btn danger" id="dely">Löschen</button></div>`, (sh, close) => {
+    sh.querySelector('#dely').addEventListener('click', async () => { try { await api('/s/' + s.id, { method: 'DELETE' }); close(); toast('Gelöscht.'); nav('/wien'); } catch (err) { close(); toast(err.message); } });
+  }));
+  const ed = $('#edit');
+  ed && ed.addEventListener('click', () => { main.innerHTML = `<a class="back" href="/s/${esc(s.id)}" data-nav>${icon.back}Zurück</a><h1>Termin ändern</h1>${sessionForm(s, 'edit')}`; bindSessionForm('edit', s); });
+}
+
+async function viewSeries(id) {
+  setTab('woche');
+  const d = await api('/series/' + id);
+  const se = d.series; setTitle(se.title);
+  const feed = `${location.host}/serie/${se.id}.ics`;
+  const hist = d.history.slice().reverse();
+  const max = Math.max(1, ...hist.map(h => h.n));
+  main.innerHTML = `
+    <a class="back" href="/wien" data-nav>${icon.back}Woche</a>
+    <p class="when">Jeden ${DOW_LONG[se.weekday]} · ${esc(se.time)}${se.status === 'pausiert' ? ' · pausiert' : ''}</p>
+    <h1>${esc(se.title)}</h1>
+    <p class="lead">${esc([SPORT[se.sport], se.intensity].filter(Boolean).join(' · '))} · geführt von <a href="/p/${esc(se.host_id)}" data-nav>${esc(se.host_name)}</a></p>
+    ${se.description ? `<p style="margin:16px 0 0; white-space:pre-line; max-width:36em">${esc(se.description)}</p>` : ''}
+    <dl class="kv"><dt>Treffpunkt</dt><dd>${esc(se.meet)}</dd>${se.long ? `<dt>Distanz</dt><dd>${esc(se.long)}${se.short ? ' oder ' + esc(se.short) : ''}</dd>` : ''}
+      ${se.groups.length > 1 ? `<dt>Gruppen</dt><dd>${se.groups.map(esc).join('<br>')}</dd>` : ''}<dt>Dauer</dt><dd>${esc(durText(se.duration))}</dd>
+      ${se.cost_note ? `<dt>Kosten</dt><dd>${esc(se.cost_note)}</dd>` : ''}</dl>
+    <section aria-labelledby="h-sub"><p class="lbl" id="h-sub" style="margin-bottom:10px">Alle Termine im Kalender</p>
+      <div class="row"><a class="btn" href="webcal://${esc(feed)}">${icon.cal}Abonnieren</a><a class="btn ghost" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent('webcal://' + feed)}" target="_blank" rel="noopener">Google Kalender</a></div>
+      <p class="muted" style="font-size:14px; margin:10px 0 0">Absagen und Änderungen kommen automatisch in deinen Kalender.</p></section>
+    <section aria-labelledby="h-nx"><h2 id="h-nx" style="margin-bottom:4px">Nächste Termine</h2>
+      ${d.sessions.length ? d.sessions.map(s => sessionRow(s)).join('') : '<p class="muted">Gerade keine Termine.</p>'}
+    </section>
+    ${hist.length ? `<section aria-labelledby="h-hi"><p class="lbl" id="h-hi">Wie viele dabei waren, letzte ${hist.length} Termine</p>
+      <div class="hist" role="img" aria-label="${esc(hist.map(h => dd(h.date) + ': ' + (h.status ? 'abgesagt' : h.n)).join(', '))}">${hist.map(h => `<i class="${h.status ? 'off' : ''}" style="height:${h.status ? 6 : Math.max(4, h.n / max * 100)}%"></i>`).join('')}</div></section>` : ''}
+    ${d.is_host ? `<section class="hostbox"><p class="lbl" style="margin-bottom:10px">Deine Serie</p><div class="card"><div class="row">
+      <button class="btn ghost" id="sedit">Ändern</button><button class="btn ghost" id="spause">${se.status === 'pausiert' ? 'Wieder aufnehmen' : 'Pausieren'}</button></div>
+      <p class="muted" style="font-size:14px; margin:12px 0 0">Änderungen gelten für alle künftigen Termine, auf die noch niemand zugesagt hat. Einzelne Termine sagst du direkt am Termin ab.</p></div></section>` : ''}
+    ${foot}`;
+  if (d.is_host) {
+    $('#spause').addEventListener('click', async () => { try { await api('/series/' + se.id, { method: 'PATCH', body: { status: se.status === 'pausiert' ? 'aktiv' : 'pausiert' } }); toast('Gespeichert.'); route(); } catch (e) { toast(e.message); } });
+    $('#sedit').addEventListener('click', () => { main.innerHTML = `<a class="back" href="/serie/${esc(se.id)}" data-nav>${icon.back}Zurück</a><h1>Serie ändern</h1>${seriesForm(se)}`; bindSeriesForm(se); });
+  }
+}
+
+async function viewProfile(id) {
+  setTab('ich');
+  const d = await api('/p/' + id);
+  const p = d.person; setTitle(p.name);
+  const r = d.reliability;
+  const lv = Object.entries(p.levels || {}).filter(([, v]) => v);
+  const days = p.goal_date ? daysUntil(p.goal_date) : null;
+  main.innerHTML = `<div class="prof">
+    <p class="lbl">${d.is_me ? 'Dein Profil' : 'Profil'}</p>
+    <h1>${esc(p.name)}</h1>
+    ${p.bio ? `<p class="lead" style="white-space:pre-line">${esc(p.bio)}</p>` : ''}
+    ${p.goal_race ? `<div class="goal"><b>${esc(p.goal_race)}</b>${p.goal_date ? `<span class="muted mono">${dd(p.goal_date)}${p.goal_date.slice(0,4)}${days >= 0 ? ` · noch ${days} Tage` : ''}</span>` : ''}</div>` : ''}
+    <div class="stats"><div><b>${r.recorded >= 3 ? `${r.came} von ${r.recorded}` : '–'}</b><span>${r.recorded >= 3 ? 'gekommen, wenn zugesagt' : 'Zuverlässigkeit ab drei erfassten Terminen'}</span></div>
+      <div><b>${d.upcoming.length}</b><span>Zusagen in nächster Zeit</span></div></div>
+    <section aria-labelledby="h-lv"><p class="lbl" id="h-lv" style="margin-bottom:10px">Niveau</p>
+      ${lv.length ? `<dl class="lv">${lv.map(([k, v]) => `<dt>${esc(SPORT[k] || k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : `<p class="muted" style="margin:0">${d.is_me ? 'Noch nichts eingetragen. Wenn andere dein Tempo kennen, finden sich leichter passende Gruppen.' : 'Noch nichts eingetragen.'}</p>`}</section>
+    ${d.series.length ? `<section><p class="lbl" style="margin-bottom:10px">Führt</p><div class="series">${d.series.map(s => `<a class="sc" href="/serie/${esc(s.id)}" data-nav><span class="w">${DOW_LONG[s.weekday]} ${esc(s.time)}</span><h3>${esc(s.title)}</h3></a>`).join('')}</div></section>` : ''}
+    ${d.upcoming.length ? `<section><p class="lbl">Kommt zu</p>${d.upcoming.map(s => `<div>${sessionRow(s)}</div>`).join('')}</section>` : ''}
+    ${d.is_me ? `<section class="row"><button class="btn" id="pedit">Profil bearbeiten</button></section>` : ''}
+  </div>${foot}`;
+  if (d.is_me) $('#pedit').addEventListener('click', () => editProfile(p));
+}
+function editProfile(p) {
+  main.innerHTML = `<a class="back" href="/p/${esc(p.id)}" data-nav>${icon.back}Profil</a><h1>Profil bearbeiten</h1>
+  <form class="f" id="pf">
+    <label class="fld"><span>Name</span><input type="text" name="name" maxlength="40" value="${esc(p.name)}" required></label>
+    <div class="two"><label class="fld"><span>Nächstes Rennen</span><input type="text" name="goal_race" maxlength="60" value="${esc(p.goal_race)}" placeholder="z. B. Ironman Klagenfurt"></label>
+      <label class="fld"><span>Datum</span><input type="date" name="goal_date" value="${esc(p.goal_date)}"></label></div>
+    <p class="lbl" style="margin-top:6px">Niveau je Disziplin</p>
+    ${['lauf','rad','schwimmen','kraft'].map(k => `<label class="fld"><span>${SPORT[k]}</span><input type="text" name="lv_${k}" maxlength="40" value="${esc((p.levels || {})[k] || '')}" placeholder="${esc(LEVEL_HINT[k])}"></label>`).join('')}
+    <label class="fld"><span>Über dich, kurz</span><textarea name="bio" maxlength="240" placeholder="Was du trainierst, wofür, was du suchst">${esc(p.bio)}</textarea></label>
+    <p class="err" hidden></p>
+    <div class="row"><a class="btn ghost" href="/p/${esc(p.id)}" data-nav>Abbrechen</a><button class="btn">Speichern</button></div>
+  </form>`;
+  $('#pf').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target;
+    const levels = {}; ['lauf','rad','schwimmen','kraft'].forEach(k => levels[k] = f['lv_' + k].value);
+    try { await api('/me', { method: 'PATCH', body: { name: f.name.value, goal_race: f.goal_race.value, goal_date: f.goal_date.value, bio: f.bio.value, levels } }); toast('Gespeichert.'); nav('/p/' + p.id); }
+    catch (err) { const x = f.querySelector('.err'); x.hidden = false; x.textContent = err.message; }
+  });
+}
+
+async function viewMe() {
+  setTab('ich'); setTitle('Ich');
+  if (!state.token) {
+    main.innerHTML = `<p class="lbl">Ich</p><h1>Noch nicht dabei</h1><p class="lead">Du brauchst kein Konto. Gib einen Namen ein, dann merkt sich dieses Gerät dich, und du kannst zusagen und Einheiten anbieten.</p>
+      <div class="row" style="margin-top:20px"><button class="btn" id="start">Name eingeben</button></div>
+      <p class="muted" style="margin-top:22px; font-size:15px">Schon auf einem anderen Gerät dabei? Öffne dort <b>Ich</b> und dann <b>Auf anderem Gerät nutzen</b>. Der Link bringt dich hierher, ohne neuen Namen.</p>${foot}`;
+    $('#start').addEventListener('click', async () => { if (await ensureMe()) route(); });
+    return;
+  }
+  let d; try { d = await api('/me'); } catch (e) { if (e.status === 401) return viewMe(); throw e; }
+  state.me = d.person;
+  const r = d.reliability;
+  const todo = d.hosted.filter(s => s.past && !s.attendance_done && s.status !== 'abgesagt');
+  const nextHosted = d.hosted.filter(s => !s.past);
+  main.innerHTML = `<p class="lbl">Ich</p><h1>Servus, ${esc(d.person.name)}</h1>
+    <p class="lead">${d.upcoming.length ? `Du hast ${d.upcoming.length === 1 ? 'eine Zusage' : d.upcoming.length + ' Zusagen'} in nächster Zeit.` : 'Gerade keine Zusagen. Schau in die Woche oder biete selbst etwas an.'}</p>
+    ${todo.length ? `<div class="banner info" style="margin-top:18px"><b>Noch offen:</b> Anwesenheit für ${todo.map(s => `<a href="/s/${esc(s.id)}" data-nav>${esc(s.title)} am ${dd(s.date)}</a>`).join(', ')}.</div>` : ''}
+    <section aria-labelledby="h-up"><div class="sh"><h2 id="h-up">Meine Zusagen</h2>${d.upcoming.length ? `<a class="linkbtn" href="webcal://${esc(location.host)}/p/${esc(d.person.id)}/termine.ics">Im Kalender abonnieren</a>` : ''}</div>
+      ${d.upcoming.length ? d.upcoming.map(s => `<div>${sessionRow(s)}</div>`).join('') : `<div class="card empty"><p>Nichts zugesagt.</p><a class="btn ghost" href="/wien" data-nav>Zur Woche</a></div>`}</section>
+    <section aria-labelledby="h-ho"><div class="sh"><h2 id="h-ho">Was ich führe</h2><a class="linkbtn" href="/neue-serie" data-nav>Serie starten</a></div>
+      ${d.series.length ? `<div class="series" style="margin-bottom:8px">${d.series.map(s => `<a class="sc" href="/serie/${esc(s.id)}" data-nav><span class="w">${DOW_LONG[s.weekday]} ${esc(s.time)}${s.status === 'pausiert' ? ' · pausiert' : ''}</span><h3>${esc(s.title)}</h3></a>`).join('')}</div>` : ''}
+      ${nextHosted.length ? nextHosted.map(s => `<div>${sessionRow(s)}</div>`).join('') : (!d.series.length ? `<div class="card empty"><p>Du führst noch nichts. Wenn du Intervalle, Bahn oder eine Ausfahrt ohnehin im Plan hast, biete sie an.</p><a class="btn" href="/neu" data-nav>Einheit anbieten</a></div>` : '')}</section>
+    <section aria-labelledby="h-pr"><h2 id="h-pr" style="margin-bottom:12px">Profil und Geräte</h2>
+      <div class="card pad"><div class="stats" style="margin-top:0; border-top:0"><div style="padding-top:0"><b>${r.recorded >= 3 ? `${r.came} von ${r.recorded}` : '–'}</b><span>${r.recorded >= 3 ? 'gekommen, wenn zugesagt' : 'Zuverlässigkeit ab drei erfassten Terminen'}</span></div>
+        <div style="padding-top:0"><b>${esc(d.person.goal_race || '–')}</b><span>${d.person.goal_date ? 'am ' + dd(d.person.goal_date) + d.person.goal_date.slice(0,4) : 'nächstes Rennen'}</span></div></div>
+      <div class="row" style="margin-top:6px"><a class="btn ghost" href="/p/${esc(d.person.id)}" data-nav>Mein Profil</a><button class="btn ghost" id="dev">Auf anderem Gerät nutzen</button></div></div>
+      <button class="linkbtn" id="logout" style="margin-top:10px">Auf diesem Gerät abmelden</button></section>${foot}`;
+  $('#dev').addEventListener('click', () => {
+    const link = `${location.origin}/geraet#t=${state.token}`;
+    sheet(`<h2>Auf anderem Gerät nutzen</h2><p class="muted" style="margin:0 0 14px">Öffne diesen Link auf deinem anderen Gerät. Er ist wie ein Schlüssel: Wer ihn hat, kann in deinem Namen zusagen. Nicht in Gruppen teilen.</p>
+      <textarea readonly style="min-height:96px; font:14px/1.4 'Chivo Mono',monospace">${esc(link)}</textarea>
+      <div class="row" style="margin-top:12px"><button class="btn ghost" data-close>Schließen</button><button class="btn" id="cp">Link kopieren</button></div>`,
+      s => s.querySelector('#cp').addEventListener('click', async () => { try { await navigator.clipboard.writeText(link); toast('Link kopiert.'); } catch { s.querySelector('textarea').select(); } }));
+  });
+  $('#logout').addEventListener('click', () => sheet(`<h2>Auf diesem Gerät abmelden?</h2><p class="muted" style="margin:0 0 14px">Deine Zusagen bleiben. Zurück kommst du nur über den Link von <b>Auf anderem Gerät nutzen</b>, also hol ihn dir vorher, falls du ihn brauchst.</p>
+    <div class="row"><button class="btn ghost" data-close>Bleiben</button><button class="btn danger" id="lo">Abmelden</button></div>`, (s, close) => s.querySelector('#lo').addEventListener('click', () => { store.del('ws.token'); state.token = null; state.me = null; close(); route(); })));
+}
+
+// ------------------------------------------------ forms
+const PRESETS = [
+  { k: 'Intervalle', title: 'Intervalle', sport: 'lauf', duration: 60, intensity: 'Schwelle', meet: 'Prater Hauptallee, Lusthaus', groups: ['4:45–4:20 min/km', '4:20–3:55 min/km'], note: '' },
+  { k: 'Bahn', title: 'Bahntraining', sport: 'lauf', duration: 75, intensity: 'VO2max', meet: 'WAT Bahn, Rustenschacherallee', groups: [], note: '' },
+  { k: 'Ausfahrt', title: 'Ausfahrt', sport: 'rad', duration: 180, intensity: 'GA1', meet: 'Reichsbrücke, Copa Beach', groups: ['27–30 km/h', '30–33 km/h'], note: 'Route kommt vorher in die Gruppe.' },
+  { k: 'Schwimmen', title: 'Schwimmen', sport: 'schwimmen', duration: 60, intensity: 'Technik', meet: 'Stadionbad / Hallenbad', groups: ['2:10–1:55 /100 m', '1:55–1:40 /100 m'], note: '' },
+  { k: 'Kraft/Hyrox', title: 'Kraft & Hyrox', sport: 'kraft', duration: 60, intensity: 'Kraftausdauer', meet: '', groups: [], note: '' },
+];
+function sessionForm(s, mode) {
+  const v = s || { date: addDays(todayISO(), 1), time: '18:30', duration: 60, sport: 'lauf', title: '', meet: '', intensity: '', long: '', short: '', groups: [], note: '', cost_note: '' };
+  const g = (v.groups || []).filter(x => x !== 'alle zusammen');
+  return `<form class="f" id="sf">
+    ${mode === 'new' ? `<div><p class="lbl" style="margin-bottom:8px">Vorlage</p><div class="presets">${PRESETS.map((p, i) => `<button type="button" data-preset="${i}">${esc(p.k)}</button>`).join('')}</div></div>` : ''}
+    <label class="fld"><span>Was</span><input type="text" name="title" maxlength="60" required value="${esc(v.title)}" placeholder="z. B. Schwelle 5 × 1000 m"></label>
+    <div class="two"><label class="fld"><span>Datum</span><input type="date" name="date" required value="${esc(v.date)}" min="${todayISO()}"></label>
+      <label class="fld"><span>Uhrzeit</span><input type="time" name="time" required value="${esc(v.time)}" step="300"></label></div>
+    <div class="two"><label class="fld"><span>Sportart</span><select name="sport">${Object.entries(SPORT).map(([k, n]) => `<option value="${k}" ${k === v.sport ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="fld"><span>Dauer in Minuten</span><input type="number" name="duration" min="15" max="600" step="5" value="${esc(v.duration)}" inputmode="numeric"></label></div>
+    <label class="fld"><span>Treffpunkt</span><input type="text" name="meet" maxlength="100" required value="${esc(v.meet)}" placeholder="Ort, so genau, dass man dich findet"></label>
+    <label class="fld"><span>Intensität</span><input type="text" name="intensity" maxlength="60" value="${esc(v.intensity)}" placeholder="GA1, Schwelle, Technik …"><small>Was im Plan steht. So sieht jede und jeder in zwei Sekunden, ob es in die eigene Woche passt.</small></label>
+    <div class="two"><label class="fld"><span>Tempo Gruppe 1</span><input type="text" name="g1" maxlength="40" value="${esc(g[0] || '')}" placeholder="optional"></label>
+      <label class="fld"><span>Tempo Gruppe 2</span><input type="text" name="g2" maxlength="40" value="${esc(g[1] || '')}" placeholder="optional"></label></div>
+    <div class="two"><label class="fld"><span>Distanz lang</span><input type="text" name="long" maxlength="60" value="${esc(v.long)}" placeholder="optional, z. B. 17,6 km"></label>
+      <label class="fld"><span>Distanz kurz</span><input type="text" name="short" maxlength="60" value="${esc(v.short)}" placeholder="optional"></label></div>
+    <label class="fld"><span>Notiz</span><textarea name="note" maxlength="400" placeholder="Ablauf, was mitnehmen, ob man nur einen Teil mitmachen kann">${esc(v.note)}</textarea></label>
+    <label class="fld"><span>Kosten</span><input type="text" name="cost_note" maxlength="60" value="${esc(v.cost_note)}" placeholder="optional, z. B. Bahnmiete, geteilt"></label>
+    <p class="err" hidden></p>
+    <button class="btn block">${mode === 'edit' ? 'Speichern' : 'Anbieten'}</button>
+  </form>`;
+}
+function readSession(f) {
+  return { title: f.title.value, date: f.date.value, time: f.time.value, sport: f.sport.value, duration: f.duration.value, meet: f.meet.value,
+    intensity: f.intensity.value, groups: [f.g1.value, f.g2.value].filter(x => x.trim()), long: f.long.value, short: f.short.value, note: f.note.value, cost_note: f.cost_note.value };
+}
+function bindSessionForm(mode, s) {
+  const f = $('#sf');
+  f.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+    const p = PRESETS[b.dataset.preset];
+    f.title.value = p.title; f.sport.value = p.sport; f.duration.value = p.duration; f.intensity.value = p.intensity;
+    if (p.meet) f.meet.value = p.meet; f.g1.value = p.groups[0] || ''; f.g2.value = p.groups[1] || ''; f.note.value = p.note;
+    f.title.focus();
+  }));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = f.querySelector('button:not([type=button])'); const errEl = f.querySelector('.err'); errEl.hidden = true;
+    if (!(await ensureMe())) return;
+    btn.disabled = true;
+    try {
+      if (mode === 'edit') { await api('/s/' + s.id, { method: 'PATCH', body: readSession(f) }); toast('Gespeichert.'); nav('/s/' + s.id); }
+      else {
+        const r = await api('/s', { method: 'POST', body: readSession(f) });
+        nav('/s/' + r.id);
+        setTimeout(() => sheet(`<h2>Steht drin.</h2><p class="muted" style="margin:0 0 16px">Du bist automatisch dabei. Jetzt noch den Link in die Gruppe, sonst sieht es niemand.</p>
+          <div class="row"><button class="btn ghost" data-close>Später</button><button class="btn" id="shn">${icon.share}Teilen</button></div>`,
+          (sh, close) => sh.querySelector('#shn').addEventListener('click', async () => { const d = await api('/s/' + r.id); close(); shareSession(d.session); })), 250);
+      }
+    } catch (err) { errEl.hidden = false; errEl.textContent = err.message; btn.disabled = false; }
+  });
+}
+function viewNew() {
+  setTab('neu'); setTitle('Anbieten');
+  main.innerHTML = `<p class="lbl">Anbieten</p><h1>Was hast du ohnehin im Plan?</h1>
+    <p class="lead">Trag ein, was du sowieso machst. Wer etwas Passendes im Plan hat, sagt zu. Für einen fixen wöchentlichen Termin <a href="/neue-serie" data-nav>starte eine Serie</a>.</p>
+    <div style="margin-top:24px">${sessionForm(null, 'new')}</div>${foot}`;
+  bindSessionForm('new');
+}
+function seriesForm(se) {
+  const v = se || { title: '', sport: 'lauf', weekday: 6, time: '09:00', duration: 120, starts_on: nextWeekday(6), meet: '', intensity: '', long: '', short: '', groups: [], description: '', cost_note: '' };
+  const g = (v.groups || []).filter(x => x !== 'alle zusammen');
+  return `<form class="f" id="srf">
+    <label class="fld"><span>Name der Serie</span><input type="text" name="title" maxlength="60" required value="${esc(v.title)}" placeholder="z. B. Langer Lauf, Koppel am Sonntag"></label>
+    <div class="two"><label class="fld"><span>Wochentag</span><select name="weekday">${[1,2,3,4,5,6,0].map(i => `<option value="${i}" ${i === Number(v.weekday) ? 'selected' : ''}>${DOW_LONG[i]}</option>`).join('')}</select></label>
+      <label class="fld"><span>Uhrzeit</span><input type="time" name="time" required value="${esc(v.time)}" step="300"></label></div>
+    <div class="two"><label class="fld"><span>Sportart</span><select name="sport">${Object.entries(SPORT).map(([k, n]) => `<option value="${k}" ${k === v.sport ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="fld"><span>Dauer in Minuten</span><input type="number" name="duration" min="15" max="600" step="5" value="${esc(v.duration)}" inputmode="numeric"></label></div>
+    ${se ? '' : `<label class="fld"><span>Erster Termin</span><input type="date" name="starts_on" value="${esc(v.starts_on)}" min="${todayISO()}"></label>`}
+    <label class="fld"><span>Treffpunkt</span><input type="text" name="meet" maxlength="100" required value="${esc(v.meet)}" placeholder="Immer derselbe Ort"></label>
+    <label class="fld"><span>Intensität</span><input type="text" name="intensity" maxlength="60" value="${esc(v.intensity)}" placeholder="z. B. GA1"></label>
+    <div class="two"><label class="fld"><span>Tempo Gruppe 1</span><input type="text" name="g1" maxlength="40" value="${esc(g[0] || '')}"></label>
+      <label class="fld"><span>Tempo Gruppe 2</span><input type="text" name="g2" maxlength="40" value="${esc(g[1] || '')}"></label></div>
+    <div class="two"><label class="fld"><span>Distanz lang</span><input type="text" name="long" maxlength="60" value="${esc(v.long)}"></label>
+      <label class="fld"><span>Distanz kurz</span><input type="text" name="short" maxlength="60" value="${esc(v.short)}"></label></div>
+    <label class="fld"><span>Beschreibung</span><textarea name="description" maxlength="400" placeholder="Ablauf, für wen, was bei Schlechtwetter passiert">${esc(v.description)}</textarea></label>
+    <label class="fld"><span>Kosten</span><input type="text" name="cost_note" maxlength="60" value="${esc(v.cost_note)}" placeholder="optional"></label>
+    <p class="err" hidden></p>
+    <button class="btn block">${se ? 'Speichern' : 'Serie starten'}</button></form>`;
+}
+function bindSeriesForm(se) {
+  const f = $('#srf');
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); const errEl = f.querySelector('.err'); errEl.hidden = true;
+    if (!(await ensureMe())) return;
+    const body = { title: f.title.value, weekday: f.weekday.value, time: f.time.value, sport: f.sport.value, duration: f.duration.value, meet: f.meet.value,
+      intensity: f.intensity.value, groups: [f.g1.value, f.g2.value].filter(x => x.trim()), long: f.long.value, short: f.short.value, description: f.description.value, cost_note: f.cost_note.value };
+    if (!se) body.starts_on = f.starts_on.value;
+    try {
+      if (se) { await api('/series/' + se.id, { method: 'PATCH', body }); toast('Gespeichert.'); nav('/serie/' + se.id); }
+      else { const r = await api('/series', { method: 'POST', body }); toast('Serie gestartet.'); nav('/serie/' + r.id); }
+    } catch (err) { errEl.hidden = false; errEl.textContent = err.message; }
+  });
+}
+function viewNewSeries() {
+  setTab('neu'); setTitle('Serie starten');
+  main.innerHTML = `<a class="back" href="/neu" data-nav>${icon.back}Anbieten</a><h1>Serie starten</h1>
+    <p class="lead">Eine Serie ist ein fixer Termin: jede Woche gleicher Tag, gleiche Zeit, gleicher Ort. Sie findet statt, egal wer zusagt. Das ist das Versprechen, also starte nur, was du durchhältst.</p>
+    <div style="margin-top:24px">${seriesForm(null)}</div>${foot}`;
+  bindSeriesForm(null);
+}
+
+// ------------------------------------------------ router
+async function route() {
+  const p = location.pathname;
+  let m;
+  try {
+    if (p === '/geraet') {
+      const t = new URLSearchParams(location.hash.slice(1)).get('t');
+      history.replaceState(null, '', '/ich');
+      if (t && t.length >= 20) { state.token = t; store.set('ws.token', t); try { await api('/me'); toast('Dieses Gerät ist jetzt verbunden.'); } catch { state.token = null; store.del('ws.token'); toast('Der Link ist nicht gültig.'); } }
+      return route();
+    }
+    if (p === '/wien') return await viewCity('wien');
+    if ((m = p.match(/^\/s\/([a-z0-9-]+)$/))) return await viewSession(m[1]);
+    if ((m = p.match(/^\/serie\/([a-z0-9]+)$/))) return await viewSeries(m[1]);
+    if ((m = p.match(/^\/p\/([a-z0-9]+)$/))) return await viewProfile(m[1]);
+    if (p === '/ich') return await viewMe();
+    if (p === '/neu') return viewNew();
+    if (p === '/neue-serie') return viewNewSeries();
+    return nav('/wien', true);
+  } catch (e) { fail(e); }
+}
+function nav(href, replace) {
+  if (replace) history.replaceState(null, '', href); else history.pushState(null, '', href);
+  window.scrollTo(0, 0); route().then(() => main.focus({ preventScroll: true }));
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-nav]');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+  e.preventDefault(); nav(a.getAttribute('href'));
+});
+addEventListener('popstate', route);
+route();
+}
+</script>
+</body>
+</html>

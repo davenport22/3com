@@ -684,3 +684,37 @@ mehr nachgezogen.
   Datenbank (D-032). Das bleibt so bis Stufe 1 aus D-036
 - Die Phasen der Roadmap. Die neue Abfolge steht in `docs/10-roadmap.md` oben
 **Wiedervorlage:** keine.
+
+---
+
+## D-040 Windschatten wird eine Plattform. Erlös ist wieder offen, aber nicht gebaut
+
+**Datum:** 2026-12-26
+**Entscheidung:** Statt eines Terminbretts für eine Gruppe gibt es eine Plattform, auf der viele
+Gastgeberinnen und Gastgeber in einer Stadt Serien und einzelne Einheiten anbieten. Live unter
+`windschatten.pages.dev`, Quelltext in `platform/`. Die Website `windschatten-wien.pages.dev` führt
+mit "Zusagen und sehen, wer kommt" direkt auf den 09.01.2027.
+**Was gebaut ist:**
+- Phase 1 Plattform. Cloudflare Worker mit D1-Datenbank. Städte im Datenmodell, Start mit Wien.
+  Fixe Serien erzeugen ihre Termine acht Wochen im Voraus, dazu einzelne Einheiten unter der Woche.
+  Tempogruppen je Termin. Jeder Termin hat eine eigene Seite und einen Link, der in WhatsApp eine
+  Vorschau zeigt. Serien lassen sich als Kalender abonnieren, Absagen kommen dort automatisch an
+- Phase 2 Profile und Vertrauen. Niveau je Disziplin, nächstes Rennen mit Countdown. Zuverlässigkeit
+  als "gekommen, wenn zugesagt", sichtbar erst ab drei erfassten Terminen. Wer einen Termin führt,
+  hakt danach ab, wer da war, und trägt Leute ohne Zusage als Zahl ein
+- Phase 3 Viele Gastgeber. Alle können Serien und Einheiten anlegen, absagen, ändern, pausieren.
+  Wochenansicht der Stadt mit Filter nach Sportart. "Ich"-Seite mit offenen Anwesenheitslisten
+**Zugang:** Name und Gerät. Wer zum ersten Mal zusagt, gibt einen Vornamen ein, das Gerät bekommt
+einen Schlüssel. Ein zweites Gerät wird über einen persönlichen Link verbunden. Kein Passwort, keine
+E-Mail. Der Schlüssel wird nur gehasht gespeichert.
+**Geld:** D-034 ist aufgehoben, was die Richtung betrifft. Erlös ist wieder eine offene Frage. Das
+Datenmodell hat ein Preisfeld je Serie und Termin, das immer 0 ist. Bezahlfunktionen werden erst
+gebaut, wenn es einen konkreten Anlass gibt, etwa Bahnmiete oder einen bezahlten Coach.
+**Grenzen gegen Missbrauch:** höchstens fünf aktive Serien je Person, 15 neue Termine je Tag,
+Termine höchstens 120 Tage im Voraus. Alle Seiten sind vorerst nicht für Suchmaschinen freigegeben.
+**Damit hinfällig:** `app/windschatten.html` als Werkzeug für den Neustart. Die Datei bleibt als
+Referenz, gepflegt wird `platform/`.
+**Offen:** Impressum ohne Namen und Hausnummer, Löschen eines eigenen Profils (geht derzeit nur über
+uns), Benachrichtigungen bei Absage außerhalb des Kalenders.
+**Wiedervorlage:** nach dem dritten Samstag, 23.01.2027. Wie viele haben zugesagt, wie viele kamen,
+hat jemand außer uns etwas angeboten?

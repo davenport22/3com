@@ -1,0 +1,9 @@
+# Nur für lokale Tests (wrangler dev). Deploy läuft über deploy.py.
+name = "windschatten"
+main = "dist/_worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "windschatten"
+database_id = "local"

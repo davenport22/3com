@@ -120,6 +120,7 @@ nav.sec a{font:500 12px/1 'Chivo Mono',monospace; letter-spacing:.1em; text-tran
 }
 .btn svg{width:18px; height:18px; flex:none}
 .cal .btn{flex:1 1 auto}
+.cal .btn-wide{flex-basis:100%}
 
 /* ---------------------------------------------------------------- sections */
 section{padding-block:88px}
@@ -345,7 +346,8 @@ footer{border-top:1px solid var(--line); padding-block:32px calc(32px + env(safe
         <dt>Vor Ort</dt><dd>wir zwei, auch wenn sonst niemand kommt</dd>
       </dl>
       <div class="cal">
-        <a class="btn btn-primary" href="windschatten-samstag.ics" download="windschatten-samstag.ics">
+        <a class="btn btn-primary btn-wide" href="https://windschatten.pages.dev/s/7pqb5i42-20270109">Zusagen und sehen, wer kommt</a>
+        <a class="btn btn-ghost" href="windschatten-samstag.ics" download="windschatten-samstag.ics">
           <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 8.5h15M6.5 2.5v3M13.5 2.5v3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
           Jeden Samstag eintragen</a>
         <a class="btn btn-ghost" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Windschatten%20%C2%B7%20Langer%20Lauf&amp;dates=20270109T090000/20270109T110000&amp;ctz=Europe/Vienna&amp;recur=RRULE%3AFREQ%3DWEEKLY%3BBYDAY%3DSA&amp;location=Praterstern%2C%20Beginn%20Hauptallee%2C%201020%20Wien&amp;details=17%2C6%20km%20%282%20Runden%20Hauptallee%20bis%20zum%20Lusthaus%20und%20retour%29%20oder%208%2C8%20km%20%281%20Runde%29.%20GA1.%20Gruppe%201%3A%206%3A15-5%3A45%20min/km%2C%20Gruppe%202%3A%205%3A45-5%3A15%20min/km.%20Findet%20statt%2C%20egal%20wer%20zusagt.%20Abgesagt%20nur%20bei%20Glatteis%2C%20dann%20steht%20es%20am%20Freitagabend%20in%20der%20Gruppe." target="_blank" rel="noopener">Google Kalender</a>
@@ -473,7 +475,7 @@ footer{border-top:1px solid var(--line); padding-block:32px calc(32px + env(safe
       <div class="sh">
         <p class="lbl">Unter der Woche</p>
         <h2 id="s-woche">Nicht terminiert, sondern angeboten</h2>
-        <p>Wer Intervalle, Bahn oder Gym ohnehin im Plan hat, sagt es ein bis drei Tage vorher in der Gruppe an. Wer etwas Passendes im Plan hat, kommt mit. Das muss nicht jede Woche derselbe Tag sein.</p>
+        <p>Wer Intervalle, Bahn oder Gym ohnehin im Plan hat, trägt es ein bis drei Tage vorher <a href="https://windschatten.pages.dev/neu">auf dem Terminbrett</a> ein und teilt den Link in der Gruppe. Wer etwas Passendes im Plan hat, sagt zu. Das muss nicht jede Woche derselbe Tag sein.</p>
       </div>
       <div class="offer" role="group" aria-label="Beispiel für ein Angebot">
         <span class="w">Mi 18:30<small>1 h</small></span>
@@ -495,7 +497,7 @@ footer{border-top:1px solid var(--line); padding-block:32px calc(32px + env(safe
         <details><summary>Was, wenn es schneit oder regnet?</summary><div class="a"><p>Dann wird gelaufen. Die Hauptallee ist asphaltiert und beleuchtet. Abgesagt wird nur bei Glatteis, das steht am Freitagabend in der WhatsApp-Gruppe.</p></div></details>
         <details><summary>Wo lasse ich meine Sachen?</summary><div class="a"><p>Es gibt keine Garderobe. Komm umgezogen und nimm nur mit, was du beim Laufen trägst. Wer kurz läuft, ist nach 8,8 km wieder am Start.</p></div></details>
         <details><summary>Und Rad, Schwimmen, Hyrox?</summary><div class="a"><p>Unter der Woche, sobald es jemand anbietet. Fix ist vorerst nur der Samstag, damit er wirklich jede Woche stattfindet.</p></div></details>
-        <details><summary>Gibt es eine App?</summary><div class="a"><p>Ein kleines Terminbrett, auf dem man sieht, wer kommt, und zusagt. Den Zugang gibt es in der Gruppe. Alles Wichtige steht auch in WhatsApp.</p></div></details>
+        <details><summary>Gibt es eine App?</summary><div class="a"><p>Eine Web-App ohne Installation und ohne Konto: <a href="https://windschatten.pages.dev/wien">windschatten.pages.dev</a>. Dort stehen der Samstag und alle Einheiten unter der Woche, du siehst, wer kommt, sagst mit deinem Vornamen zu und kannst selbst etwas anbieten. Absagen landen automatisch in deinem Kalender, wenn du die Serie abonniert hast.</p></div></details>
         <details><summary>Wer steckt dahinter?</summary><div class="a"><p>Zwei Leute aus Wien, die selbst auf eine Langdistanz im Sommer 2027 trainieren und zwischen Hyrox, Trail und Langdistanz wechseln. Kein Unternehmen, kein Verein.</p></div></details>
       </div>
       </div>
@@ -507,10 +509,11 @@ footer{border-top:1px solid var(--line); padding-block:32px calc(32px + env(safe
       <div class="join">
         <div>
           <h2 id="s-mit">Komm am 9.&nbsp;Jänner einfach&nbsp;mit.</h2>
-          <p>Keine Anmeldung, kein Konto. Wenn du vorher etwas wissen willst, frag die Person, von der du diesen Link hast. Sie bringt dich auch in die WhatsApp-Gruppe, in der Absagen und Angebote stehen.</p>
+          <p>Kein Konto nötig. Zusagen geht mit deinem Vornamen, damit wir wissen, mit wie vielen wir rechnen. Wenn du vorher etwas wissen willst, frag die Person, von der du diesen Link hast. Sie bringt dich auch in die WhatsApp-Gruppe, in der Absagen und Angebote stehen.</p>
         </div>
         <div class="cal">
-          <a class="btn btn-primary" href="windschatten-samstag.ics" download="windschatten-samstag.ics">
+          <a class="btn btn-primary" href="https://windschatten.pages.dev/s/7pqb5i42-20270109">Zusagen und sehen, wer kommt</a>
+          <a class="btn btn-ghost" href="windschatten-samstag.ics" download="windschatten-samstag.ics">
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 8.5h15M6.5 2.5v3M13.5 2.5v3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
             Jeden Samstag eintragen</a>
           <a class="btn btn-ghost" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Windschatten%20%C2%B7%20Langer%20Lauf&amp;dates=20270109T090000/20270109T110000&amp;ctz=Europe/Vienna&amp;recur=RRULE%3AFREQ%3DWEEKLY%3BBYDAY%3DSA&amp;location=Praterstern%2C%20Beginn%20Hauptallee%2C%201020%20Wien&amp;details=17%2C6%20km%20%282%20Runden%20Hauptallee%20bis%20zum%20Lusthaus%20und%20retour%29%20oder%208%2C8%20km%20%281%20Runde%29.%20GA1.%20Gruppe%201%3A%206%3A15-5%3A45%20min/km%2C%20Gruppe%202%3A%205%3A45-5%3A15%20min/km.%20Findet%20statt%2C%20egal%20wer%20zusagt.%20Abgesagt%20nur%20bei%20Glatteis%2C%20dann%20steht%20es%20am%20Freitagabend%20in%20der%20Gruppe." target="_blank" rel="noopener">Google Kalender</a>

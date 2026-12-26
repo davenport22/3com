@@ -30,8 +30,9 @@ Dichte löst das, kein Werkzeug.
 | Nächster Schritt | acht Namen in die Tabelle in [`docs/18-start-kit.md`](docs/18-start-kit.md), dann Nachrichten raus |
 | Gründer | zwei. Einer BD, Vertrieb und Community, einer Produkt und Technik |
 | Ambitionsniveau | Gruppe mit Werkzeug, kein Unternehmen (D-034) |
-| Geld | keine Monetarisierung. Kosten teilen die, die teilnehmen (D-034) |
-| App | läuft, Quelltext in `app/windschatten.html` (D-032). Plattform Web, kein natives iOS (D-036) |
+| Geld | Erlös wieder offen, nichts Bezahltes gebaut (D-040) |
+| Plattform | **live: [windschatten.pages.dev](https://windschatten.pages.dev/wien)**, Quelltext in `platform/` (D-040) |
+| Website | **live: [windschatten-wien.pages.dev](https://windschatten-wien.pages.dev)**, Quelltext in `web/` |
 | Terminmodell | fixer Anker am Wochenende, bewegliche Einheiten unter der Woche (D-035) |
 | Name | **Windschatten** (D-031). Domain ungeprüft, wartet bis nach dem Versand |
 | Datum | 2026-11-04 |
@@ -40,7 +41,7 @@ Dichte löst das, kein Werkzeug.
 
 Nur fünf Dateien werden gepflegt: dieses README, das [Logbuch](LOGBUCH.md), das
 [Entscheidungslog](decisions/DECISIONS.md), das [Startkit](docs/18-start-kit.md) und die
-[App](app/windschatten.html). Alle anderen Dokumente zeigen den Konzeptstand bis Mitte Oktober 2026
+[Plattform](platform/). Alle anderen Dokumente zeigen den Konzeptstand bis Mitte Oktober 2026
 und tragen oben einen Hinweis (D-039). Wenn sie dem Entscheidungslog widersprechen, gilt das
 Entscheidungslog.
 
@@ -66,8 +67,9 @@ Entscheidungslog.
 | [docs/13-bd-playbook.md](docs/13-bd-playbook.md) | Slot-Verhandlung und die ersten 30 Menschen, mit Vorlagen |
 | [docs/14-startup-council-runde-2.md](docs/14-startup-council-runde-2.md) | Zweite, härtere Council-Runde: Distanzen, Serien-Obergrenze, Konzeptstopp |
 | [docs/15-design-und-ci.md](docs/15-design-und-ci.md) | Markenhaltung, Bildzeichen, Farbe, Typografie, Tonalität, Kanäle |
-| [web/index.html](web/index.html) | Website-Entwurf, auf Neustart 09.01.2027 aktualisiert, nicht online |
-| [app/windschatten.html](app/windschatten.html) | **Die App.** Terminbrett mit geteilter Datenbank, läuft |
+| [platform/](platform/) | **Die Plattform.** Worker, D1-Schema, App, Deploy. Siehe `platform/README.md` |
+| [web/index.html](web/index.html) | Website, gebaut aus `web/src/` mit echter Karte aus OpenStreetMap, online |
+| [app/windschatten.html](app/windschatten.html) | Erstes Terminbrett, überholt durch `platform/` |
 | [web/app-prototyp.html](web/app-prototyp.html) | Klickbarer Prototyp, überholt durch `app/` |
 | [docs/16-wettbewerb-realitaetscheck.md](docs/16-wettbewerb-realitaetscheck.md) | Wer es schon gibt, warum die scheitern, was das heißt |
 | [docs/17-community-playbook.md](docs/17-community-playbook.md) | Lehren aus parkrun, November Project, HYROX und anderen |

@@ -2,6 +2,32 @@
 // Daten in D1 (Binding DB). Die Oberfläche (APP_HTML) wird beim Build eingesetzt.
 
 import { APP_HTML } from './app_html.js';
+import { ICONS } from './icons.js';
+
+const MANIFEST = { name: 'Windschatten Wien', short_name: 'Windschatten', start_url: '/wien', scope: '/', display: 'standalone',
+  background_color: '#0C1116', theme_color: '#0C1116', lang: 'de-AT',
+  icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] };
+
+const SW_JS = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('push', e => e.waitUntil((async () => {
+  let items = [];
+  try {
+    const sub = await self.registration.pushManager.getSubscription();
+    const r = await fetch('/api/push/pending', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub && sub.endpoint }) });
+    items = (await r.json()).notices || [];
+  } catch (err) {}
+  if (!items.length) return self.registration.showNotification('Windschatten', { body: 'Bei einem deiner Termine hat sich etwas geändert.', icon: '/icon-192.png', data: { url: '/ich' } });
+  for (const n of items) await self.registration.showNotification(n.title, { body: n.body, tag: n.session_id, icon: '/icon-192.png', data: { url: '/s/' + n.session_id } });
+})()));
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/wien';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    for (const w of ws) if ('focus' in w) { if ('navigate' in w) w.navigate(url); return w.focus(); }
+    return self.clients.openWindow(url);
+  }));
+});`;
 
 const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const DOW_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -40,6 +66,57 @@ async function me(req, env) {
   return env.DB.prepare('SELECT * FROM people WHERE token_hash = ?').bind(await sha(t)).first();
 }
 async function readBody(req) { try { const b = await req.json(); return b && typeof b === 'object' ? b : {}; } catch { return {}; } }
+
+// ---------------------------------------------------------------- Hinweise und Web-Push
+const NOTICE_TITLE = { abgesagt: 'Abgesagt', wieder: 'Findet doch statt', geaendert: 'Geändert' };
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64uStr = str => b64u(new TextEncoder().encode(str));
+let vapidKey = null;
+async function vapidJWT(env, aud) {
+  if (!vapidKey) {
+    const { kty, crv, x, y, d } = JSON.parse(env.VAPID_PRIVATE_JWK);
+    vapidKey = await crypto.subtle.importKey('jwk', { kty, crv, x, y, d }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  }
+  const head = b64uStr(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const claims = b64uStr(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://windschatten.pages.dev' }));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, vapidKey, new TextEncoder().encode(head + '.' + claims));
+  return head + '.' + claims + '.' + b64u(sig);
+}
+// Leerer Push ohne Inhalt: braucht keine Verschlüsselung, der Service Worker holt den Text über /api/push/pending.
+async function pushPing(env, endpoint) {
+  try {
+    const r = await fetch(endpoint, { method: 'POST', headers: { TTL: '86400', Urgency: 'high', 'Content-Length': '0',
+      Authorization: `vapid t=${await vapidJWT(env, new URL(endpoint).origin)}, k=${env.VAPID_PUBLIC}` } });
+    if (r.status === 404 || r.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(endpoint).run();
+    return r.status;
+  } catch { return 0; }
+}
+function noticeBody(s) {
+  return `${s.title}, ${DOW[dowOf(s.date)]} ${fmtDate(s.date)} ${s.time}` + (s.status === 'abgesagt' ? (s.off_note ? ` · ${s.off_note}` : '') : ` · ${s.meet}`);
+}
+// Alle, die zugesagt haben (außer exceptId), bekommen einen Hinweis und, wenn eingeschaltet, einen Push.
+async function notify(env, ctx, s, kind, exceptId = '') {
+  const { results } = await env.DB.prepare('SELECT person_id FROM commits WHERE session_id = ? AND person_id != ?').bind(s.id, exceptId).all();
+  if (!results.length) return 0;
+  const title = NOTICE_TITLE[kind], body = noticeBody(s);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM notices WHERE session_id = ? AND seen = 0").bind(s.id),
+    ...results.map(r => env.DB.prepare('INSERT INTO notices (id, person_id, session_id, kind, title, body) VALUES (?,?,?,?,?,?)').bind(rid(12), r.person_id, s.id, kind, title, body)),
+  ]);
+  if (env.VAPID_PRIVATE_JWK && env.VAPID_PUBLIC) {
+    const ids = results.map(r => r.person_id).slice(0, 90);
+    const subs = await env.DB.prepare(`SELECT endpoint FROM push_subs WHERE person_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
+    const work = Promise.all(subs.results.map(x => pushPing(env, x.endpoint)));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(work); else await work;
+  }
+  return results.length;
+}
+async function unseenNotices(env, pid) {
+  const { results } = await env.DB.prepare(`SELECT id, session_id, kind, title, body, created_at FROM notices WHERE person_id = ? AND seen = 0
+    AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 10`).bind(pid).all();
+  return results;
+}
 
 // Serien-Termine für die nächsten Wochen anlegen, damit jeder Termin einen eigenen Link hat.
 async function materialize(env, city, weeks = 8) {
@@ -172,7 +249,7 @@ async function page(env, url) {
 }
 
 // ---------------------------------------------------------------- API
-async function api(req, env, url) {
+async function api(req, env, url, ctx) {
   const p = url.pathname.replace(/^\/api/, '');
   const M = req.method;
   let m;
@@ -199,7 +276,7 @@ async function api(req, env, url) {
       person: personOut(who, true), reliability: await reliability(env, who.id), city,
       upcoming: up.results.map(s => sessionOut(s, counts[s.id], s.grp)),
       hosted: hosted.results.map(s => ({ ...sessionOut(s, counts[s.id], null), past: s.date < today })),
-      series: ser.results.map(seriesOut),
+      series: ser.results.map(seriesOut), notices: await unseenNotices(env, who.id),
     });
   }
   if (p === '/me' && M === 'PATCH') {
@@ -217,6 +294,61 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  if (p === '/me' && M === 'DELETE') {
+    if (!who) return bad('Nicht erkannt.', 401);
+    const today = todayIn('Europe/Vienna');
+    // Künftige eigene Termine: mit anderen Zusagen absagen und Bescheid geben, sonst löschen.
+    const { results: hosted } = await env.DB.prepare("SELECT * FROM sessions WHERE host_id = ? AND date >= ? AND status = ''").bind(who.id, today).all();
+    let cancelled = 0;
+    for (const s of hosted) {
+      const n = await env.DB.prepare('SELECT COUNT(*) n FROM commits WHERE session_id = ? AND person_id != ?').bind(s.id, who.id).first();
+      if (n.n > 0) {
+        const off = { ...s, status: 'abgesagt', off_note: 'Profil der Gastgeberin oder des Gastgebers gelöscht' };
+        await env.DB.prepare('UPDATE sessions SET status = ?, off_note = ? WHERE id = ?').bind(off.status, off.off_note, s.id).run();
+        await notify(env, ctx, off, 'abgesagt', who.id); cancelled++;
+      } else {
+        await env.DB.batch([env.DB.prepare('DELETE FROM commits WHERE session_id = ?').bind(s.id), env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(s.id)]);
+      }
+    }
+    await env.DB.batch([
+      env.DB.prepare("UPDATE series SET status = 'beendet' WHERE host_id = ?").bind(who.id),
+      env.DB.prepare('DELETE FROM commits WHERE person_id = ?').bind(who.id),
+      env.DB.prepare('DELETE FROM push_subs WHERE person_id = ?').bind(who.id),
+      env.DB.prepare('DELETE FROM notices WHERE person_id = ?').bind(who.id),
+      env.DB.prepare(`UPDATE people SET name = 'Gelöschtes Profil', token_hash = ?, bio = '', levels = '{}', goal_race = '', goal_date = '' WHERE id = ?`).bind('deleted:' + who.id, who.id),
+    ]);
+    return json({ ok: true, cancelled });
+  }
+  if (p === '/notices/seen' && M === 'POST') {
+    if (!who) return bad('Nicht erkannt.', 401);
+    await env.DB.prepare('UPDATE notices SET seen = 1, pushed = 1 WHERE person_id = ?').bind(who.id).run();
+    return json({ ok: true });
+  }
+  if (p === '/push/key' && M === 'GET') return json({ key: env.VAPID_PUBLIC || '' });
+  if (p === '/push' && (M === 'POST' || M === 'DELETE')) {
+    if (!who) return bad('Sag zuerst, wer du bist.', 401);
+    const b = await readBody(req); const ep = String(b.endpoint || '');
+    let host = ''; try { const u = new URL(ep); host = u.protocol === 'https:' ? u.hostname : ''; } catch {}
+    if (!host || ep.length > 1000) return bad('Ungültiges Gerät.');
+    if (M === 'DELETE') { await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND person_id = ?').bind(ep, who.id).run(); return json({ ok: true }); }
+    if (!PUSH_HOSTS.test(host)) return bad('Dieser Push-Dienst wird nicht unterstützt.');
+    const k = b.keys || {};
+    await env.DB.prepare(`INSERT INTO push_subs (endpoint, person_id, p256dh, auth) VALUES (?,?,?,?)
+      ON CONFLICT(endpoint) DO UPDATE SET person_id = excluded.person_id, p256dh = excluded.p256dh, auth = excluded.auth`).bind(ep, who.id, clip(k.p256dh, 200), clip(k.auth, 100)).run();
+    await env.DB.prepare(`DELETE FROM push_subs WHERE person_id = ? AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE person_id = ? ORDER BY created_at DESC LIMIT 10)`).bind(who.id, who.id).run();
+    return json({ ok: true });
+  }
+  // Vom Service Worker nach einem leeren Push: der Endpunkt selbst weist das Gerät aus.
+  if (p === '/push/pending' && M === 'POST') {
+    const b = await readBody(req);
+    const sub = await env.DB.prepare('SELECT person_id FROM push_subs WHERE endpoint = ?').bind(String(b.endpoint || '')).first();
+    if (!sub) return json({ notices: [] });
+    const { results } = await env.DB.prepare(`SELECT id, session_id, title, body FROM notices WHERE person_id = ? AND pushed = 0 AND seen = 0
+      AND created_at >= datetime('now', '-2 days') ORDER BY created_at DESC LIMIT 3`).bind(sub.person_id).all();
+    if (results.length) await env.DB.prepare(`UPDATE notices SET pushed = 1 WHERE id IN (${results.map(() => '?').join(',')})`).bind(...results.map(r => r.id)).run();
+    return json({ notices: results });
+  }
+
   // city board
   if ((m = p.match(/^\/city\/([a-z-]{2,30})$/)) && M === 'GET') {
     const city = await env.DB.prepare('SELECT * FROM cities WHERE slug = ?').bind(m[1]).first();
@@ -232,7 +364,7 @@ async function api(req, env, url) {
     const people = await env.DB.prepare('SELECT COUNT(DISTINCT c.person_id) n FROM commits c JOIN sessions s ON s.id = c.session_id WHERE s.city = ? AND s.date >= ?').bind(city.slug, addDays(today, -56)).first();
     return json({ city: { slug: city.slug, name: city.name }, today, series: ser.results.map(seriesOut),
       sessions: ses.results.map(s => sessionOut(s, counts[s.id], who ? (s.id in mine ? mine[s.id] : null) : null)),
-      active_people: people?.n || 0, me: who ? personOut(who, true) : null });
+      active_people: people?.n || 0, me: who ? personOut(who, true) : null, notices: who ? await unseenNotices(env, who.id) : [] });
   }
 
   // series
@@ -347,7 +479,13 @@ async function api(req, env, url) {
       if ('status' in b) { o.status = b.status === 'abgesagt' ? 'abgesagt' : ''; o.off_note = o.status ? clip(b.off_note, LIMITS.short) : ''; }
       const keys = Object.keys(o); if (!keys.length) return json({ ok: true });
       await env.DB.prepare(`UPDATE sessions SET ${keys.map(k => k + ' = ?').join(', ')} WHERE id = ?`).bind(...keys.map(k => o[k]), s.id).run();
-      return json({ ok: true });
+      const next = { ...s, ...o };
+      let kind = '';
+      if (next.status === 'abgesagt' && s.status !== 'abgesagt') kind = 'abgesagt';
+      else if (next.status === '' && s.status === 'abgesagt') kind = 'wieder';
+      else if (next.status === '' && (next.date !== s.date || next.time !== s.time || next.meet !== s.meet)) kind = 'geaendert';
+      const notified = kind && next.date >= today ? await notify(env, ctx, next, kind, who.id) : 0;
+      return json({ ok: true, notified });
     }
     if (!sub && M === 'DELETE') {
       if (!isHost) return bad('Nur wer den Termin führt, kann ihn löschen.', 403);
@@ -362,7 +500,7 @@ async function api(req, env, url) {
   // public profile
   if ((m = p.match(/^\/p\/([a-z0-9]{4,20})$/)) && M === 'GET') {
     const person = await env.DB.prepare('SELECT * FROM people WHERE id = ?').bind(m[1]).first();
-    if (!person) return bad('Dieses Profil gibt es nicht.', 404);
+    if (!person || person.token_hash.startsWith('deleted:')) return bad('Dieses Profil gibt es nicht mehr.', 404);
     const today = todayIn('Europe/Vienna');
     const up = await env.DB.prepare(`SELECT s.*, c.grp FROM commits c JOIN sessions s ON s.id = c.session_id WHERE c.person_id = ? AND s.date >= ? AND s.status = '' ORDER BY s.date, s.time LIMIT 8`).bind(person.id, today).all();
     const hosts = await env.DB.prepare("SELECT * FROM series WHERE host_id = ? AND status = 'aktiv'").bind(person.id).all();
@@ -386,7 +524,7 @@ function seriesOut(s) {
 
 // ---------------------------------------------------------------- router
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const path = url.pathname;
     try {
@@ -396,7 +534,7 @@ export default {
           const o = req.headers.get('Origin');
           if (o && o !== url.origin) return bad('Fremde Herkunft.', 403);
         }
-        return await api(req, env, url);
+        return await api(req, env, url, ctx);
       }
       let m;
       if ((m = path.match(/^\/s\/([a-z0-9-]{4,40})\.ics$/))) {
@@ -418,6 +556,12 @@ export default {
         return icsResponse(calendar('Windschatten · meine Zusagen', results.map(s => vevent(s, url.origin))), 'windschatten-zusagen');
       }
       if (path === '/') return Response.redirect(url.origin + '/wien', 302);
+      if (path === '/sw.js') return new Response(SW_JS, { headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' } });
+      if (path === '/manifest.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'public, max-age=3600' } });
+      if ((m = path.match(/^\/icon-(180|192|512)\.png$/))) {
+        const bin = Uint8Array.from(atob(ICONS[m[1]]), c => c.charCodeAt(0));
+        return new Response(bin, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' } });
+      }
       if (path === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain' } });
       if (/^\/(wien|s\/[a-z0-9-]{4,40}|serie\/[a-z0-9]{4,20}|p\/[a-z0-9]{4,20}|ich|neu|neue-serie|geraet)$/.test(path)) return page(env, url);
       return Response.redirect(url.origin + '/wien', 302);

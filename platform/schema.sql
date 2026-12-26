@@ -83,3 +83,27 @@ CREATE TABLE IF NOT EXISTS commits (
 CREATE INDEX IF NOT EXISTS commits_person ON commits(person_id);
 
 INSERT OR IGNORE INTO cities (slug, name) VALUES ('wien', 'Wien');
+
+-- Web-Push: ein Eintrag je Gerät. Gesendet wird ein leerer Push, das Gerät holt die Nachricht selbst ab.
+CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint    TEXT PRIMARY KEY,
+  person_id   TEXT NOT NULL REFERENCES people(id),
+  p256dh      TEXT NOT NULL DEFAULT '',
+  auth        TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS push_person ON push_subs(person_id);
+
+-- Hinweise an Personen: Absage, findet doch statt, Zeit oder Ort geändert.
+CREATE TABLE IF NOT EXISTS notices (
+  id          TEXT PRIMARY KEY,
+  person_id   TEXT NOT NULL REFERENCES people(id),
+  session_id  TEXT NOT NULL,
+  kind        TEXT NOT NULL,              -- abgesagt | wieder | geaendert
+  title       TEXT NOT NULL,
+  body        TEXT NOT NULL,
+  seen        INTEGER NOT NULL DEFAULT 0,
+  pushed      INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS notices_person ON notices(person_id, seen);

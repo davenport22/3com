@@ -714,7 +714,15 @@ gebaut, wenn es einen konkreten Anlass gibt, etwa Bahnmiete oder einen bezahlten
 Termine höchstens 120 Tage im Voraus. Alle Seiten sind vorerst nicht für Suchmaschinen freigegeben.
 **Damit hinfällig:** `app/windschatten.html` als Werkzeug für den Neustart. Die Datei bleibt als
 Referenz, gepflegt wird `platform/`.
-**Offen:** Impressum ohne Namen und Hausnummer, Löschen eines eigenen Profils (geht derzeit nur über
-uns), Benachrichtigungen bei Absage außerhalb des Kalenders.
+**Nachgezogen am selben Tag:**
+- Profil löschen unter "Ich". Name, Profil, Zusagen, Geräte und Hinweise werden gelöscht, der
+  Datensatz bleibt nur als "Gelöschtes Profil" für vergangene Termine. Eigene künftige Termine mit
+  Zusagen anderer werden abgesagt, die Leute bekommen Bescheid, eigene Serien enden
+- Benachrichtigung, wenn ein zugesagter Termin abgesagt, verschoben oder doch wieder angesetzt wird.
+  Immer als Hinweis oben in der App, zusätzlich als Web-Push, wer ihn einschaltet. Der Push ist leer,
+  das Gerät holt den Text selbst ab, so liegt kein Inhalt beim Push-Dienst. Auf dem iPhone geht Push
+  nur, wenn die Seite auf dem Home-Bildschirm liegt, deshalb gibt es jetzt Manifest und App-Icon
+
+**Offen:** Impressum ohne Namen und Hausnummer.
 **Wiedervorlage:** nach dem dritten Samstag, 23.01.2027. Wie viele haben zugesagt, wie viele kamen,
 hat jemand außer uns etwas angeboten?

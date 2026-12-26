@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#0C1116" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Windschatten">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230C1116'/%3E%3Cpath d='M5 12H17L27 12M17 12L22 20H27' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3Ccircle cx='17' cy='12' r='3' fill='%23E5A044'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -207,7 +209,7 @@ textarea{min-height:88px; resize:vertical}
 /* sheet */
 .scrim{position:fixed; inset:0; background:rgba(0,0,0,.36); z-index:20; display:flex; align-items:flex-end; justify-content:center;
   animation:fade 200ms ease-out}
-.sheet{background:var(--surface); width:100%; max-width:520px; border-radius:20px 20px 0 0; padding:22px var(--gut) calc(22px + env(safe-area-inset-bottom,0px));
+.sheet{background:var(--surface); border:1px solid var(--line); border-bottom:0; width:100%; max-width:520px; border-radius:20px 20px 0 0; padding:22px var(--gut) calc(22px + env(safe-area-inset-bottom,0px));
   animation:up 320ms cubic-bezier(.32,.72,0,1)}
 @media (min-width:641px){ .scrim{align-items:center} .sheet{border-radius:20px; padding:26px} }
 @keyframes fade{from{opacity:0}} @keyframes up{from{transform:translateY(24px); opacity:0}}
@@ -218,6 +220,14 @@ textarea{min-height:88px; resize:vertical}
   animation:up 220ms var(--ease-out); max-width:calc(100% - 32px)}
 @media (min-width:641px){ .toast{bottom:28px} }
 .skel{height:18px; border-radius:6px; background:var(--sunk); margin:12px 0}
+.notes{margin:18px 0 0; display:grid; gap:8px}
+.note{display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 12px; align-items:start; padding:14px 16px; border-radius:14px;
+  background:var(--surface); border:1px solid var(--line-strong); text-decoration:none}
+.note svg{width:20px; height:20px; margin-top:1px; grid-row:span 2}
+.note b{font-weight:700} .note span{color:var(--muted); font-size:15px}
+.note.abgesagt svg{color:var(--bad)} .note.wieder svg,.note.geaendert svg{color:var(--signal)}
+.notes .linkbtn{justify-self:start; padding:6px 0}
+.dangerlink{color:var(--bad)}
 .foot{margin-top:56px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:13.5px}
 .foot a{color:var(--muted)}
 </style>
@@ -353,6 +363,61 @@ function setTitle(t) { document.title = t ? `${t} · Windschatten` : 'Windschatt
 function fail(err) { main.innerHTML = `<div class="card empty" style="margin-top:20px"><p>${esc(err.message)}</p><a class="btn ghost" href="/wien" data-nav>Zur Woche</a></div>`; }
 const foot = `<p class="foot">Kein Verein, kein Beitrag. Teilnahme auf eigene Verantwortung. <a href="https://windschatten-wien.pages.dev/#impressum">Impressum</a></p>`;
 
+// ------------------------------------------------ benachrichtigungen
+const push = {
+  ios: () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches,
+  supported: () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
+  async state() {
+    if (!this.supported()) return this.ios() ? 'ios' : 'nope';
+    if (Notification.permission === 'denied') return 'denied';
+    try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); return sub ? 'on' : 'off'; }
+    catch { return 'off'; }
+  },
+  async enable() {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('Benachrichtigungen sind für diese Seite blockiert. Du kannst sie in den Browser-Einstellungen erlauben.');
+    const { key } = await api('/push/key');
+    if (!key) throw new Error('Benachrichtigungen sind gerade nicht eingerichtet.');
+    const reg = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
+    const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/')); const appKey = Uint8Array.from(raw, c => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+    await api('/push', { method: 'POST', body: sub.toJSON() });
+  },
+  async disable() {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) { await api('/push', { method: 'DELETE', body: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); }
+    } catch {}
+  },
+};
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+// Nach der ersten Zusage einmal fragen, ob man bei Absagen Bescheid bekommen will.
+async function offerPush() {
+  if (store.get('ws.pushAsked')) return;
+  const st = await push.state(); if (st !== 'off' && st !== 'ios') return;
+  store.set('ws.pushAsked', '1');
+  if (st === 'ios') return sheet(`<h2>Bescheid bei Absage?</h2><p class="muted" style="margin:0 0 16px">Auf dem iPhone geht das, wenn Windschatten auf dem Home-Bildschirm liegt: unten auf <b>Teilen</b>, dann <b>Zum Home-Bildschirm</b>. Von dort öffnen und unter <b>Ich</b> einschalten.</p><div class="row"><button class="btn" data-close>Verstanden</button></div>`);
+  sheet(`<h2>Bescheid bei Absage?</h2><p class="muted" style="margin:0 0 16px">Wenn ein Termin, zu dem du zugesagt hast, abgesagt oder verschoben wird, bekommst du eine Nachricht auf dieses Gerät. Sonst nichts.</p>
+    <p class="err" hidden></p><div class="row"><button class="btn ghost" data-close>Nein danke</button><button class="btn" id="pon">Einschalten</button></div>`,
+    (sh, close) => sh.querySelector('#pon').addEventListener('click', async () => {
+      try { await push.enable(); close(); toast('Eingeschaltet.'); } catch (e) { const x = sh.querySelector('.err'); x.hidden = false; x.textContent = e.message; }
+    }));
+}
+const noteIcon = {
+  abgesagt: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M7 7l6 6M13 7l-6 6"/></svg>',
+  wieder: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M6.5 10.2l2.4 2.4 4.6-5"/></svg>',
+  geaendert: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.8V10l2.8 1.8"/></svg>',
+};
+function notesBlock(list) {
+  if (!list || !list.length) return '';
+  return `<div class="notes" id="notes" role="status">${list.map(n => `<a class="note ${esc(n.kind)}" href="/s/${esc(n.session_id)}" data-nav>${noteIcon[n.kind] || noteIcon.geaendert}<b>${esc(n.title)}</b><span>${esc(n.body)}</span></a>`).join('')}
+    <button class="linkbtn" id="seen">Gelesen</button></div>`;
+}
+function bindNotes() {
+  const b = $('#seen'); if (!b) return;
+  b.addEventListener('click', async () => { try { await api('/notices/seen', { method: 'POST' }); $('#notes').remove(); } catch (e) { toast(e.message); } });
+}
+
 // ------------------------------------------------ views
 function sessionRow(s, today) {
   const off = s.status === 'abgesagt';
@@ -384,12 +449,13 @@ async function viewCity(slug) {
     <p class="lbl">${esc(d.city.name)}${d.active_people ? ` · ${d.active_people} aktiv in den letzten 8 Wochen` : ''}</p>
     <h1>Wer trainiert wann?</h1>
     <p class="lead">Fixe Serien jede Woche, dazu Einheiten, die jemand ohnehin im Plan hat. Sag zu, wenn etwas passt.</p>
+    ${notesBlock(d.notices)}
     ${d.series.length ? `<section aria-labelledby="h-fix"><div class="sh"><h2 id="h-fix">Fix jede Woche</h2><a class="linkbtn" href="/neue-serie" data-nav>Serie starten</a></div>
       <div class="series">${d.series.map(s => `<a class="sc" href="/serie/${esc(s.id)}" data-nav><span class="w">${DOW_LONG[s.weekday]} ${esc(s.time)}</span><h3>${esc(s.title)}</h3><p>${esc([s.long, s.meet].filter(Boolean).join(' · '))}</p></a>`).join('')}</div></section>` : ''}
     <section aria-labelledby="h-next"><div class="sh"><h2 id="h-next">Die nächsten vier Wochen</h2><a class="btn small hide-m" href="/neu" data-nav>Anbieten</a></div>
       ${sports.length > 2 ? `<div class="filter" role="group" aria-label="Nach Sportart filtern">${sports.map(sp => `<button type="button" data-f="${esc(sp)}" aria-pressed="${sp === state.filter}">${sp === 'alle' ? 'Alle' : esc(SPORT[sp] || sp)}</button>`).join('')}</div>` : ''}
       <div id="days"></div></section>${foot}`;
-  draw();
+  draw(); bindNotes();
   main.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
     state.filter = b.dataset.f; store.set('ws.filter', state.filter);
     main.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); draw();
@@ -444,7 +510,8 @@ async function viewSession(id) {
     try {
       if (mine != null) { await api(`/s/${s.id}/commit`, { method: 'DELETE' }); toast('Abgemeldet.'); }
       else { await api(`/s/${s.id}/commit`, { method: 'POST', body: { grp: pick } }); toast('Du bist dabei.'); navigator.vibrate && navigator.vibrate(12); }
-      route();
+      await route();
+      if (mine == null) setTimeout(offerPush, 700);
     } catch (e) { toast(e.message); go.disabled = false; }
   });
   $('#sh').addEventListener('click', () => shareSession(s));
@@ -471,14 +538,14 @@ function bindHost(d) {
     try { await api(`/s/${s.id}/attendance`, { method: 'POST', body: { present, guests: att.guests.value } }); toast('Gespeichert. Danke.'); route(); } catch (err) { toast(err.message); }
   });
   const off = $('#off');
-  off && off.addEventListener('click', () => sheet(`<h2>Termin absagen?</h2><p class="muted" style="margin:0 0 14px">Alle, die zugesagt haben, sehen die Absage auf der Seite und im abonnierten Kalender. Schreib es trotzdem auch in die Gruppe.</p>
+  off && off.addEventListener('click', () => sheet(`<h2>Termin absagen?</h2><p class="muted" style="margin:0 0 14px">Alle, die zugesagt haben, bekommen Bescheid: in der App, als Benachrichtigung, wenn sie die eingeschaltet haben, und im abonnierten Kalender. Schreib es trotzdem auch in die Gruppe.</p>
     <form class="f" id="offf"><label class="fld"><span>Grund, kurz</span><input type="text" name="why" maxlength="60" placeholder="z. B. Glatteis auf der Hauptallee"></label>
     <div class="row"><button type="button" class="btn ghost" data-close>Doch nicht</button><button class="btn danger">Absagen</button></div></form>`, (sh, close) => {
       sh.querySelector('#offf').addEventListener('submit', async e => { e.preventDefault();
-        try { await api('/s/' + s.id, { method: 'PATCH', body: { status: 'abgesagt', off_note: e.target.why.value } }); close(); toast('Abgesagt.'); route(); } catch (err) { toast(err.message); } });
+        try { const r = await api('/s/' + s.id, { method: 'PATCH', body: { status: 'abgesagt', off_note: e.target.why.value } }); close(); toast(r.notified ? `Abgesagt. ${r.notified === 1 ? 'Eine Person bekommt' : r.notified + ' Leute bekommen'} Bescheid.` : 'Abgesagt.'); route(); } catch (err) { toast(err.message); } });
     }));
   const un = $('#unoff');
-  un && un.addEventListener('click', async () => { try { await api('/s/' + s.id, { method: 'PATCH', body: { status: '' } }); toast('Findet wieder statt.'); route(); } catch (e) { toast(e.message); } });
+  un && un.addEventListener('click', async () => { try { const r = await api('/s/' + s.id, { method: 'PATCH', body: { status: '' } }); toast(r.notified ? `Findet wieder statt. ${r.notified} bekommen Bescheid.` : 'Findet wieder statt.'); route(); } catch (e) { toast(e.message); } });
   const del = $('#del');
   del && del.addEventListener('click', () => sheet(`<h2>Termin löschen?</h2><p class="muted" style="margin:0 0 14px">Das geht nur, solange niemand anderer zugesagt hat.</p><div class="row"><button class="btn ghost" data-close>Behalten</button><button class="btn danger" id="dely">Löschen</button></div>`, (sh, close) => {
     sh.querySelector('#dely').addEventListener('click', async () => { try { await api('/s/' + s.id, { method: 'DELETE' }); close(); toast('Gelöscht.'); nav('/wien'); } catch (err) { close(); toast(err.message); } });
@@ -579,6 +646,7 @@ async function viewMe() {
   const nextHosted = d.hosted.filter(s => !s.past);
   main.innerHTML = `<p class="lbl">Ich</p><h1>Servus, ${esc(d.person.name)}</h1>
     <p class="lead">${d.upcoming.length ? `Du hast ${d.upcoming.length === 1 ? 'eine Zusage' : d.upcoming.length + ' Zusagen'} in nächster Zeit.` : 'Gerade keine Zusagen. Schau in die Woche oder biete selbst etwas an.'}</p>
+    ${notesBlock(d.notices)}
     ${todo.length ? `<div class="banner info" style="margin-top:18px"><b>Noch offen:</b> Anwesenheit für ${todo.map(s => `<a href="/s/${esc(s.id)}" data-nav>${esc(s.title)} am ${dd(s.date)}</a>`).join(', ')}.</div>` : ''}
     <section aria-labelledby="h-up"><div class="sh"><h2 id="h-up">Meine Zusagen</h2>${d.upcoming.length ? `<a class="linkbtn" href="webcal://${esc(location.host)}/p/${esc(d.person.id)}/termine.ics">Im Kalender abonnieren</a>` : ''}</div>
       ${d.upcoming.length ? d.upcoming.map(s => `<div>${sessionRow(s)}</div>`).join('') : `<div class="card empty"><p>Nichts zugesagt.</p><a class="btn ghost" href="/wien" data-nav>Zur Woche</a></div>`}</section>
@@ -589,7 +657,23 @@ async function viewMe() {
       <div class="card pad"><div class="stats" style="margin-top:0; border-top:0"><div style="padding-top:0"><b>${r.recorded >= 3 ? `${r.came} von ${r.recorded}` : '–'}</b><span>${r.recorded >= 3 ? 'gekommen, wenn zugesagt' : 'Zuverlässigkeit ab drei erfassten Terminen'}</span></div>
         <div style="padding-top:0"><b>${esc(d.person.goal_race || '–')}</b><span>${d.person.goal_date ? 'am ' + dd(d.person.goal_date) + d.person.goal_date.slice(0,4) : 'nächstes Rennen'}</span></div></div>
       <div class="row" style="margin-top:6px"><a class="btn ghost" href="/p/${esc(d.person.id)}" data-nav>Mein Profil</a><button class="btn ghost" id="dev">Auf anderem Gerät nutzen</button></div></div>
-      <button class="linkbtn" id="logout" style="margin-top:10px">Auf diesem Gerät abmelden</button></section>${foot}`;
+      </section>
+    <section aria-labelledby="h-no"><h2 id="h-no" style="margin-bottom:12px">Benachrichtigungen</h2><div class="card pad" id="pushcard"><div class="skel" style="margin:0"></div></div></section>
+    <section class="row" style="gap:18px"><button class="linkbtn" id="logout">Auf diesem Gerät abmelden</button><button class="linkbtn dangerlink" id="del">Profil löschen</button></section>${foot}`;
+  bindNotes(); drawPush();
+  $('#del').addEventListener('click', () => sheet(`<h2>Profil löschen?</h2><p class="muted" style="margin:0 0 12px">Gelöscht werden dein Name, dein Profil, dein Niveau, alle Zusagen und deine Benachrichtigungen, auf allen Geräten.</p>
+    <p class="muted" style="margin:0 0 16px">Termine, die du führst und zu denen andere zugesagt haben, werden abgesagt, und diese Leute bekommen Bescheid. Deine Serien enden. Das lässt sich nicht rückgängig machen.</p>
+    <p class="err" hidden></p><div class="row"><button class="btn ghost" data-close>Behalten</button><button class="btn danger" id="dely">Endgültig löschen</button></div>`, (sh, close) => {
+      sh.querySelector('#dely').addEventListener('click', async e => {
+        e.target.disabled = true;
+        try {
+          await push.disable();
+          const r = await api('/me', { method: 'DELETE' });
+          store.del('ws.token'); store.del('ws.pushAsked'); state.token = null; state.me = null; close();
+          toast(r.cancelled ? `Profil gelöscht. ${r.cancelled} Termin${r.cancelled > 1 ? 'e' : ''} abgesagt.` : 'Profil gelöscht.'); nav('/wien');
+        } catch (err) { const x = sh.querySelector('.err'); x.hidden = false; x.textContent = err.message; e.target.disabled = false; }
+      });
+    }));
   $('#dev').addEventListener('click', () => {
     const link = `${location.origin}/geraet#t=${state.token}`;
     sheet(`<h2>Auf anderem Gerät nutzen</h2><p class="muted" style="margin:0 0 14px">Öffne diesen Link auf deinem anderen Gerät. Er ist wie ein Schlüssel: Wer ihn hat, kann in deinem Namen zusagen. Nicht in Gruppen teilen.</p>
@@ -599,6 +683,26 @@ async function viewMe() {
   });
   $('#logout').addEventListener('click', () => sheet(`<h2>Auf diesem Gerät abmelden?</h2><p class="muted" style="margin:0 0 14px">Deine Zusagen bleiben. Zurück kommst du nur über den Link von <b>Auf anderem Gerät nutzen</b>, also hol ihn dir vorher, falls du ihn brauchst.</p>
     <div class="row"><button class="btn ghost" data-close>Bleiben</button><button class="btn danger" id="lo">Abmelden</button></div>`, (s, close) => s.querySelector('#lo').addEventListener('click', () => { store.del('ws.token'); state.token = null; state.me = null; close(); route(); })));
+}
+
+async function drawPush() {
+  const c = $('#pushcard'); if (!c) return;
+  const st = await push.state();
+  const txt = {
+    off: 'Wenn ein Termin, zu dem du zugesagt hast, abgesagt, verschoben oder doch wieder angesetzt wird, bekommst du eine Nachricht auf dieses Gerät.',
+    on: 'Eingeschaltet auf diesem Gerät. Du bekommst nur Nachrichten zu Terminen, zu denen du zugesagt hast.',
+    ios: 'Auf dem iPhone geht das, wenn Windschatten auf dem Home-Bildschirm liegt: unten auf <b>Teilen</b>, dann <b>Zum Home-Bildschirm</b>. Von dort öffnen und hier einschalten.',
+    denied: 'Für diese Seite blockiert. Erlauben kannst du es in den Einstellungen deines Browsers, danach hier einschalten.',
+    nope: 'Dieser Browser kann keine Benachrichtigungen.',
+  }[st];
+  c.innerHTML = `<p style="margin:0">${txt}</p><p class="muted" style="margin:8px 0 0; font-size:14.5px">Hinweise siehst du außerdem oben in der Woche, und ein abonnierter Kalender zeigt Absagen von selbst.</p>
+    ${st === 'off' || st === 'on' ? `<p class="err" hidden style="margin-top:10px"></p><div class="row" style="margin-top:14px"><button class="btn ${st === 'on' ? 'ghost' : ''}" id="ptog">${st === 'on' ? 'Ausschalten' : 'Einschalten'}</button></div>` : ''}`;
+  const b = $('#ptog');
+  b && b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { if (st === 'on') { await push.disable(); toast('Ausgeschaltet.'); } else { await push.enable(); toast('Eingeschaltet.'); } drawPush(); }
+    catch (e) { const x = c.querySelector('.err'); x.hidden = false; x.textContent = e.message; b.disabled = false; }
+  });
 }
 
 // ------------------------------------------------ forms
@@ -649,7 +753,7 @@ function bindSessionForm(mode, s) {
     if (!(await ensureMe())) return;
     btn.disabled = true;
     try {
-      if (mode === 'edit') { await api('/s/' + s.id, { method: 'PATCH', body: readSession(f) }); toast('Gespeichert.'); nav('/s/' + s.id); }
+      if (mode === 'edit') { const r = await api('/s/' + s.id, { method: 'PATCH', body: readSession(f) }); toast(r.notified ? `Gespeichert. ${r.notified === 1 ? 'Eine Person bekommt' : r.notified + ' Leute bekommen'} Bescheid.` : 'Gespeichert.'); nav('/s/' + s.id); }
       else {
         const r = await api('/s', { method: 'POST', body: readSession(f) });
         nav('/s/' + r.id);

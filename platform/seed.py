@@ -22,5 +22,6 @@ s = call('/series', {
                    'Gemeinsamer Start, an der Wende wartet niemand. Abgesagt nur bei Glatteis, dann steht es Freitagabend hier und in der Gruppe.'},
     host['token'])
 link = f"{BASE}/geraet#t={host['token']}"
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.host-link'), 'w').write(link + '\n')
-print('Serie', s['id'], 'angelegt. Gastgeber-Link in platform/.host-link')
+local = 'localhost' in BASE or '127.0.0.1' in BASE
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.host-link-local' if local else '.host-link'), 'w').write(link + '\n')
+print('Serie', s['id'], 'angelegt. Gastgeber-Link in platform/' + ('.host-link-local' if local else '.host-link'))

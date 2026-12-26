@@ -1,4 +1,5 @@
 <title>Windschatten Wien</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;900&family=Chivo+Mono:wght@400;500&display=swap');
@@ -84,7 +85,7 @@ header{padding-block:30px 20px}
 
 .next{border-color:var(--signal)}
 .next .s-head, .next .s-head:hover{background:var(--soft)}
-.bignum{font-weight:900; font-size:54px; letter-spacing:-.05em; line-height:.92; margin:0}
+.bignum{font-weight:900; font-size:54px; letter-spacing:-.05em; line-height:.92; margin:0 0 18px}
 .bignum small{font-weight:400; font-size:15px; letter-spacing:0; color:var(--muted);
   display:block; margin-top:6px; font-family:'Chivo Mono',monospace}
 
@@ -222,7 +223,7 @@ textarea{resize:vertical; min-height:56px}
   function shareText(s){
     var l=[];
     if(s.status==="abgesagt") l.push("ABGESAGT"+(s.offNote?": "+s.offNote:""));
-    l.push(dow(s.date)+" "+fmtDate(s.date)+", "+(s.time||"")+" — "+(s.title||"Einheit"));
+    l.push(dow(s.date)+" "+fmtDate(s.date)+", "+(s.time||"")+" · "+(s.title||"Einheit"));
     if(s.meet) l.push(s.meet);
     var m=[SPORT[s.sport]||s.sport, s.intensity, "ca. "+durOf(s)+" min"].filter(Boolean);
     if(s.long) m.push(s.long+(s.short?" oder "+s.short:""));
@@ -312,7 +313,7 @@ textarea{resize:vertical; min-height:56px}
     if(past && !s.by && s.came!=null){
       h+='<span class="count">'+Number(s.came)+' da / '+coming.length+' zugesagt</span>';
     } else {
-      h+='<span class="count">'+(coming.length?'<span class="dot"></span>'+coming.length:'—')+'</span>';
+      h+='<span class="count">'+(coming.length?'<span class="dot"></span>'+coming.length:'0')+'</span>';
     }
     h+='</div></div>';
 
@@ -323,11 +324,12 @@ textarea{resize:vertical; min-height:56px}
           +(s.short&&s.long?'<small>oder '+esc(s.short)+'</small>':'<small>&nbsp;</small>')+'</p>';
       }
       h+='<dl class="kv">';
-      h+='<dt>Treffpunkt</dt><dd>'+esc(s.meet||"—")+'</dd>';
+      if(s.meet) h+='<dt>Treffpunkt</dt><dd>'+esc(s.meet)+'</dd>';
       h+='<dt>Zeit</dt><dd>'+dow(s.date)+' '+fmtDate(s.date)+' '+esc(s.time||"")+'</dd>';
-      if(s.long) h+='<dt>Lang</dt><dd>'+esc(s.long)+'</dd>';
-      if(s.short) h+='<dt>Kurz</dt><dd>'+esc(s.short)+'</dd>';
-      h+='<dt>Intensität</dt><dd>'+esc(s.intensity||"—")+'</dd>';
+      var big=isNext && (s.long||s.short);
+      if(s.long && !big) h+='<dt>Lang</dt><dd>'+esc(s.long)+'</dd>';
+      if(s.short && !(big && s.long)) h+='<dt>Kurz</dt><dd>'+esc(s.short)+'</dd>';
+      if(s.intensity) h+='<dt>Intensität</dt><dd>'+esc(s.intensity)+'</dd>';
       if(s.note) h+='<dt>Notiz</dt><dd>'+esc(s.note)+'</dd>';
       h+='</dl>';
 
@@ -358,7 +360,7 @@ textarea{resize:vertical; min-height:56px}
           h+='</div>';
         }
         h+='<button class="btn'+(amIn(id)?" ghost":"")+'" data-go="'+esc(id)+'"'+(S.busy?" disabled":"")+'>'
-          +(amIn(id)?"Doch nicht — abmelden":"Ich bin dabei")+'</button>';
+          +(amIn(id)?"Doch nicht, abmelden":"Ich bin dabei")+'</button>';
       } else {
         h+='<p class="note">Zusagen geht hier nur mit Schreibrecht. Sag im Gruppenchat Bescheid.</p>';
       }
@@ -415,30 +417,42 @@ textarea{resize:vertical; min-height:56px}
     return h;
   }
 
+  // Der Anker ist fast immer der Samstagslauf: Formular steht schon auf dem nächsten freien Samstag.
+  function nextFreeSaturday(){
+    var d=parseISO(todayISO()), taken={};
+    for(var i=0;i<S.anchors.length;i++) taken[S.anchors[i].date]=1;
+    d.setDate(d.getDate()+((6-d.getDay()+7)%7));
+    for(var n=0;n<60;n++){
+      var iso=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+      if(!taken[iso]) return iso;
+      d.setDate(d.getDate()+7);
+    }
+    return todayISO();
+  }
   function anchorForm(){
     return '<form class="add" id="anchorf">'
       +'<div class="row2">'
-      +'<label class="f"><span>Datum</span><input id="a_date" type="date" name="date" required value="'+todayISO()+'"></label>'
+      +'<label class="f"><span>Datum</span><input id="a_date" type="date" name="date" required value="'+nextFreeSaturday()+'"></label>'
       +'<label class="f"><span>Uhrzeit</span><input id="a_time" type="time" name="time" required value="09:00"></label></div>'
       +'<div class="row2">'
-      +'<label class="f"><span>Titel</span><input id="a_title" name="title" required placeholder="Langer Lauf" maxlength="60"></label>'
+      +'<label class="f"><span>Titel</span><input id="a_title" name="title" required value="Langer Lauf" maxlength="60"></label>'
       +'<label class="f"><span>Sportart</span><select id="a_sport" name="sport">'
       +'<option value="lauf">Lauf</option><option value="rad">Rad</option>'
       +'<option value="schwimmen">Schwimmen</option><option value="kraft">Kraft/Hyrox</option>'
       +'<option value="koppel">Koppel</option></select></label></div>'
       +'<div class="row2">'
-      +'<label class="f"><span>Intensität</span><input id="a_int" name="intensity" placeholder="GA1" maxlength="40"></label>'
-      +'<label class="f"><span>Treffpunkt</span><input id="a_meet" name="meet" required placeholder="Praterstern, Beginn Hauptallee" maxlength="80"></label></div>'
+      +'<label class="f"><span>Intensität</span><input id="a_int" name="intensity" value="GA1" maxlength="40"></label>'
+      +'<label class="f"><span>Treffpunkt</span><input id="a_meet" name="meet" required value="Praterstern, Beginn Hauptallee" maxlength="80"></label></div>'
       +'<div class="row2">'
-      +'<label class="f"><span>Lange Variante</span><input id="a_long" name="long" placeholder="18 km" maxlength="40"></label>'
-      +'<label class="f"><span>Kurze Variante</span><input id="a_short" name="short" placeholder="9 km, Ausstieg nach Runde 1" maxlength="60"></label></div>'
+      +'<label class="f"><span>Lange Variante</span><input id="a_long" name="long" value="17,6 km" maxlength="40"></label>'
+      +'<label class="f"><span>Kurze Variante</span><input id="a_short" name="short" value="8,8 km, Ausstieg nach Runde 1" maxlength="60"></label></div>'
       +'<div class="row2">'
-      +'<label class="f"><span>Gruppe 1</span><input id="a_g1" name="g1" placeholder="6:15–5:45 min/km" maxlength="40"></label>'
-      +'<label class="f"><span>Gruppe 2</span><input id="a_g2" name="g2" placeholder="5:45–5:15 min/km" maxlength="40"></label></div>'
+      +'<label class="f"><span>Gruppe 1</span><input id="a_g1" name="g1" value="6:15–5:45 min/km" maxlength="40"></label>'
+      +'<label class="f"><span>Gruppe 2</span><input id="a_g2" name="g2" value="5:45–5:15 min/km" maxlength="40"></label></div>'
       +'<label class="f"><span>Notiz</span><textarea id="a_note" name="note" maxlength="240"></textarea></label>'
       +'<div style="display:flex; gap:8px; margin-top:4px">'
       +'<button type="button" class="btn ghost" data-cancel="anchor">Abbrechen</button>'
-      +'<button type="submit" class="btn"'+(S.busy?" disabled":"")+'>Anker eintragen</button></div>'
+      +'<button type="submit" class="btn"'+(S.busy?" disabled":"")+'>Fixtermin eintragen</button></div>'
       +'</form>';
   }
 
@@ -524,7 +538,7 @@ textarea{resize:vertical; min-height:56px}
       +'<p>Findet statt, egal wer zusagt.</p></div></div>';
     if(!up.length){
       h+='<div class="card"><div class="empty">'
-        +(S.canEdit?"Noch kein Anker eingetragen.":"Gerade steht kein fixer Termin.")+'</div></div>';
+        +(S.canEdit?"Noch kein Fixtermin eingetragen.":"Gerade steht kein fixer Termin.")+'</div></div>';
     } else {
       for(var i=0;i<up.length;i++) h+=row(up[i], i===0);
     }
@@ -557,7 +571,7 @@ textarea{resize:vertical; min-height:56px}
         h+='<p class="kpi">Nach jedem Termin bei „Gewesen“ eintragen, wie viele da waren.</p>';
       }
       h+= S.addAnchor ? anchorForm()
-        : '<button class="btn ghost" data-open-form="anchor">Festen Anker eintragen</button>';
+        : '<button class="btn ghost" data-open-form="anchor">Fixtermin eintragen</button>';
       h+='</div></div></div>';
     }
 
